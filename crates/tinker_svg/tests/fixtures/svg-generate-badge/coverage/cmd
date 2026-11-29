@@ -1,0 +1,1 @@
+svg generate badge "Line coverage" --from-report report.json --pointer /summary/percent --suffix % --warning 70 --pass 90 -o coverage.webp

@@ -1,0 +1,10 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+coverage.webp (137 × 20, 1830 bytes)
+wrote coverage.webp
+--- file coverage.webp
+[binary: 1830 bytes]

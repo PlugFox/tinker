@@ -111,8 +111,11 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   conversion never silently changes the picture. It is the safe fix of the icon check "no
   strokes, closed fills only". picosvg does this in Python.
 - **Badges.** A label and a value -- a coverage percentage, a bundle size, a count -- as an
-  SVG in the familiar flat style, with text measured from an embedded font, and rasterized
-  to PNG or WebP through resvg. Lossless WebP is pure Rust; lossy needs libwebp.
+  SVG in the familiar flat style. `svg generate badge` outlines text from the embedded
+  DejaVu Sans font and writes SVG, PNG or lossless WebP according to the output extension.
+  To render any command's numeric JSON output, supply its file and a JSON Pointer as
+  `--from-report report.json --pointer /summary/percent`. `--warning` and `--pass` set
+  inclusive lower bounds for amber and green. The label and value use glyphs in the embedded font.
 
 ## image -- raster images and textures
 

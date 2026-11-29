@@ -1,0 +1,29 @@
+[[mutant]]
+name = "mutant_badge_ignores_font_widths"
+breaks = "The widths of the badge panels reflect their glyph widths."
+package = "tinker_svg"
+test = "badge::tests::badge_outlines_use_actual_glyph_widths"
+
+[[mutant]]
+name = "mutant_badge_does_not_escape_title"
+breaks = "SVG output preserves arbitrary label text in its accessible title."
+package = "tinker_svg"
+test = "badge::tests::badge_title_preserves_text_and_does_not_create_elements"
+
+[[mutant]]
+name = "mutant_badge_ignores_pass_threshold"
+breaks = "Badge colors reflect the supplied thresholds, including the boundary."
+package = "tinker_svg"
+test = "badge::tests::badge_threshold_colors_include_the_boundary_values"
+
+[[mutant]]
+name = "mutant_badge_ignores_report_pointer"
+breaks = "A JSON Pointer selects a number from a command report."
+package = "tinker_svg"
+test = "badge::tests::badge_reads_a_numeric_pointer_from_a_report"
+
+[[mutant]]
+name = "mutant_badge_webp_is_png"
+breaks = "A lossless WebP badge decodes to the same pixels as PNG."
+package = "tinker_svg"
+test = "badge::tests::badge_png_and_lossless_webp_decode_to_the_same_pixels"

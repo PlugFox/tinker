@@ -40,6 +40,10 @@ pub const GROUPS: &[Group] = &[
         about: "SVG files: checks and conversions",
     },
     Group {
+        path: &["svg", "generate"],
+        about: "Generate vector images and badges",
+    },
+    Group {
         path: &["shader"],
         about: "Fragment shaders and their Flutter bindings",
     },

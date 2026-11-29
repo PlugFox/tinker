@@ -2,6 +2,7 @@
 
 use tinker_core::{Program, Registry};
 
+mod badge;
 mod check;
 mod command;
 mod convert;
@@ -21,6 +22,7 @@ pub const FLUTTER: Program = Program {
 pub fn register(registry: &mut Registry) {
     registry.add_program(&FLUTTER);
     registry.add(command::Svg2Canvas);
+    registry.add(badge::Badge);
     // Mutant (`mutant_svg_check_not_a_checker`): register a command without its check.
     if cfg!(mutant = "mutant_svg_check_not_a_checker") {
         registry.add(check::SvgCheck);

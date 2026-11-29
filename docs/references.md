@@ -97,7 +97,9 @@ How a project may be used:
 | etagere, guillotiere | MIT OR Apache-2.0 | depend | atlas packing |
 | Basis Universal (`basis-universal` crate) | Apache-2.0 | depend | UASTC and ETC1S texture encoding |
 | ktx2 | Apache-2.0 OR MIT | depend | the KTX2 container |
-| ttf-parser | MIT OR Apache-2.0 | depend | text widths of badges |
+| ttf-parser, unicode-bidi | MIT OR Apache-2.0 | depend | badge text outlines and direction |
+| rustybuzz | MIT | depend | badge glyph shaping and advance |
+| [DejaVu Sans 2.37](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37) | Bitstream Vera and Arev licences | embed | badge font, with notices in `LICENSE` |
 | Shields.io badge style | CC0-1.0 | idea | the look of badges |
 
 ## gltf

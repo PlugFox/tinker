@@ -9,10 +9,9 @@ pre-commit:
     - name: secrets
       run: gitleaks git --staged --pre-commit --no-banner --redact
 
-    # Exceptions are _typos.toml. A binary named on the command line is scanned whatever
-    # its content, so the first binary fixture brings an exclude list here (docs/debt.md).
+    # Apply the exceptions in _typos.toml to explicit staged paths as well as CI walks.
     - name: typos
-      run: typos {staged_files}
+      run: typos --force-exclude {staged_files}
 
     # `rustfmt` and not `cargo fmt`: cargo fmt checks every crate whatever paths follow
     # `--`, so an unformatted file nobody staged would block the commit -- a nuisance alone
