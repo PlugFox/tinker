@@ -1,7 +1,8 @@
-//! SVG commands backed by usvg's normalization.
+//! SVG source checks and conversion to a Flutter `CustomPainter`.
 
 use tinker_core::{Program, Registry};
 
+mod check;
 mod command;
 mod convert;
 mod emit;
@@ -20,4 +21,10 @@ pub const FLUTTER: Program = Program {
 pub fn register(registry: &mut Registry) {
     registry.add_program(&FLUTTER);
     registry.add(command::Svg2Canvas);
+    // Mutant (`mutant_svg_check_not_a_checker`): register a command without its check.
+    if cfg!(mutant = "mutant_svg_check_not_a_checker") {
+        registry.add(check::SvgCheck);
+    } else {
+        registry.add_check(check::SvgCheck);
+    }
 }

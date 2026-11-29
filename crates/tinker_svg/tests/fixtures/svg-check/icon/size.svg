@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>Orchard trail</title>
+  <desc>The circular trail marker shows a fruit tree above the path. A full description belongs in the surrounding interface so the same asset can remain small when it is reused in a compact legend.</desc>
+  <path fill="currentColor" d="M10 18h4v4h-4zM4 10a8 8 0 0 1 16 0H4z"/>
+</svg>

@@ -1,10 +1,17 @@
-//! Snapshot each SVG conversion and check the registered command contract.
+//! Snapshot the SVG commands and check their registered command contract.
 
 use std::path::Path;
 
+use tinker_core::Exit;
+
 fn case(cmd: &Path) -> datatest_stable::Result<()> {
-    let outcome = tinker_testkit::cli(tinker_svg::register, cmd.parent().unwrap());
-    if outcome.exit != tinker_core::Exit::Success {
+    let case_dir = cmd.parent().unwrap();
+    let outcome = tinker_testkit::cli(tinker_svg::register, case_dir);
+    let is_check = case_dir
+        .parent()
+        .and_then(Path::file_name)
+        .is_some_and(|name| name == "svg-check");
+    if !(outcome.exit == Exit::Success || is_check && outcome.exit == Exit::Findings) {
         return Err(format!("{}: {outcome}", cmd.display()).into());
     }
     insta::assert_snapshot!(tinker_testkit::snapshot_name(cmd), outcome.to_string());

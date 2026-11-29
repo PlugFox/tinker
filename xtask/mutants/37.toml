@@ -1,0 +1,37 @@
+# #37: raw SVG renderer and icon checks.
+
+[[mutant]]
+name = "mutant_svg_check_filter_unseen"
+breaks = "filter elements and attributes produce no warning"
+package = "tinker_svg"
+test = "check::tests::each_renderer_rule_finds_its_feature"
+
+[[mutant]]
+name = "mutant_svg_check_position_lost"
+breaks = "findings carry no source span"
+package = "tinker_svg"
+test = "check::tests::a_diagnostic_points_at_its_element"
+
+[[mutant]]
+name = "mutant_svg_check_icon_always"
+breaks = "icon rules run without --icon"
+package = "tinker_svg"
+test = "check::tests::icon_rules_apply_only_with_icon"
+
+[[mutant]]
+name = "mutant_svg_check_current_color_counted"
+breaks = "currentColor is counted as a literal colour"
+package = "tinker_svg"
+test = "check::tests::icon_colours_ignore_current_color_and_none"
+
+[[mutant]]
+name = "mutant_svg_check_not_a_checker"
+breaks = "svg check is not registered for tinker check"
+package = "tinker_svg"
+test = "check::tests::svg_check_joins_tinker_check"
+
+[[mutant]]
+name = "mutant_svg_check_parse_ignored"
+breaks = "a malformed SVG produces no parse error"
+package = "tinker_svg"
+test = "check::tests::a_parse_failure_reports_one_position_even_with_icon_checks"

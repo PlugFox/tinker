@@ -831,6 +831,7 @@ dependencies = [
  "clap",
  "datatest-stable",
  "insta",
+ "roxmltree",
  "schemars",
  "serde",
  "tinker_core",

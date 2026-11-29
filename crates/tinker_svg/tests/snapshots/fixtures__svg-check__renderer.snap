@@ -1,0 +1,162 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+{
+  "diagnostics": [
+    {
+      "location": {
+        "kind": "file",
+        "path": "external-image.svg",
+        "span": {
+          "start": {
+            "line": 2,
+            "column": 10
+          },
+          "end": {
+            "line": 2,
+            "column": 32
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/external-image",
+      "message": "an image must use a data URI with flutter_svg",
+      "fix": null,
+      "provenance": null
+    },
+    {
+      "location": {
+        "kind": "file",
+        "path": "filter.svg",
+        "span": {
+          "start": {
+            "line": 3,
+            "column": 5
+          },
+          "end": {
+            "line": 3,
+            "column": 66
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/filter",
+      "message": "filter elements are unsupported by flutter_svg",
+      "fix": null,
+      "provenance": null
+    },
+    {
+      "location": {
+        "kind": "file",
+        "path": "foreign-object.svg",
+        "span": {
+          "start": {
+            "line": 2,
+            "column": 3
+          },
+          "end": {
+            "line": 4,
+            "column": 19
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/foreign-object",
+      "message": "foreignObject is unsupported by flutter_svg",
+      "fix": null,
+      "provenance": null
+    },
+    {
+      "location": {
+        "kind": "file",
+        "path": "mask.svg",
+        "span": {
+          "start": {
+            "line": 3,
+            "column": 5
+          },
+          "end": {
+            "line": 3,
+            "column": 76
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/mask",
+      "message": "masks are unsupported by flutter_svg",
+      "fix": null,
+      "provenance": null
+    },
+    {
+      "location": {
+        "kind": "file",
+        "path": "pattern.svg",
+        "span": {
+          "start": {
+            "line": 3,
+            "column": 5
+          },
+          "end": {
+            "line": 5,
+            "column": 15
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/pattern",
+      "message": "patterns are unsupported by flutter_svg",
+      "fix": null,
+      "provenance": null
+    },
+    {
+      "location": {
+        "kind": "file",
+        "path": "style-sheet.svg",
+        "span": {
+          "start": {
+            "line": 2,
+            "column": 3
+          },
+          "end": {
+            "line": 2,
+            "column": 42
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/style-sheet",
+      "message": "style sheets are unsupported by flutter_svg",
+      "fix": null,
+      "provenance": null
+    },
+    {
+      "location": {
+        "kind": "file",
+        "path": "text-path.svg",
+        "span": {
+          "start": {
+            "line": 3,
+            "column": 9
+          },
+          "end": {
+            "line": 3,
+            "column": 45
+          }
+        }
+      },
+      "severity": "warning",
+      "code": "svg/text-path",
+      "message": "textPath is unsupported by flutter_svg",
+      "fix": null,
+      "provenance": null
+    }
+  ],
+  "counts": {
+    "errors": 0,
+    "warnings": 7,
+    "infos": 0
+  }
+}

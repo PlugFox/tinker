@@ -15,7 +15,8 @@ whenever something they say stops being true, without asking. `CLAUDE.md` only i
 file; edit this one.
 
 **Status: foundation.** The typed command and registry exist, and the CLI exposes
-`tinker check`, `tinker commands`, `tinker doctor` and `tinker flutter generate svg2canvas`.
+`tinker check`, `tinker commands`, `tinker doctor`, `tinker flutter generate svg2canvas`
+and `tinker svg check`.
 `tinker_testkit` supports command fixtures, contract checks and slow tests. The design lives in
 docs/ and upcoming work in GitHub issues.
 

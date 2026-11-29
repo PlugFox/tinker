@@ -57,7 +57,8 @@ ignore = "0.4"
 similar = "2"
 semver = "1"
 
-# SVG normalization for the SVG domain.
+# SVG source checks and normalization.
+roxmltree = "0.21"
 usvg = { version = "0.50", default-features = false }
 
 # The fixture and slow test harnesses (D-021).

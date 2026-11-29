@@ -1,0 +1,12 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 1
+--- stdout
+colours.svg:3:44: error[svg/icon-colours]: icons may use only one fill or stroke colour
+raster.svg:2:3: error[svg/icon-raster]: icons cannot contain images
+size.svg:1:1: error[svg/icon-size]: icon is 377 bytes, over the 288-byte limit
+stroke.svg:2:42: error[svg/icon-stroke]: icons cannot contain stroked shapes
+view-box.svg:1:41: error[svg/icon-view-box]: icons need a square viewBox with positive dimensions
+5 errors, 0 warnings

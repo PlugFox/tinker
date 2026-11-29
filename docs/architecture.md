@@ -1,7 +1,7 @@
 # Architecture
 
-The intended shape. The binary, core, test kit, and `xtask` exist. The remaining crates
-are planned in the issues.
+The intended shape. The binary, core, test kit, `tinker_svg` and `xtask` exist. The remaining
+crates are planned in the issues.
 
 ## Layers
 

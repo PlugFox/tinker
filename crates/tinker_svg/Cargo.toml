@@ -1,6 +1,6 @@
 [package]
 name = "tinker_svg"
-description = "SVG tools, including a Flutter CustomPainter generator."
+description = "SVG checks and a Flutter CustomPainter generator."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,7 @@ layer = "domain"
 
 [dependencies]
 clap.workspace = true
+roxmltree.workspace = true
 schemars.workspace = true
 serde.workspace = true
 tinker_core = { path = "../tinker_core" }

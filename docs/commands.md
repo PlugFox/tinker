@@ -16,7 +16,7 @@ Provisional: each command's issue fixes its path. A path reads namespace, group,
 | `mcp`, `tui` | `tinker_mcp`, `tinker_tui` | #18 #19 |
 | `dart lint check [path]`, `dart lint rules`; `rust`, `ts`, `python lint ...` alike | `tinker_lint` | #22 #25 #26 |
 | `flutter generate svg2canvas <svg> -o <dart>` | `tinker_svg` | #36 |
-| `svg check [path]`, `svg outline [path]`, `svg generate badge ...` | `tinker_svg` | #37 #55 #38 |
+| `svg check [path]... [--icon]`, `svg outline [path]`, `svg generate badge ...` | `tinker_svg` | #37 #55 #38 |
 | `flutter generate shader-uniforms <frag> -o <dart>` | `tinker_shader` | #31 |
 | `shader check`, `shader cost`, `shader convert`, `shader insert` | `tinker_shader` | #32 #35 #33 |
 | `shader render` | `tinker_shader_render` (wgpu) | #34 |
@@ -94,9 +94,10 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   normalized SVG geometry. It preserves fill rules, gradients, strokes, clips and group
   opacity. It reports and omits elements that use masks, filters, patterns, raster images,
   text or dashed strokes. Coordinates are rounded to keep the Dart source small.
-- **Checks.** Features a target renderer does not support (filters, `<style>` sheets, some
-  masks in flutter_svg); constraints of an icon pipeline: a single colour, a size limit, a
-  `viewBox`.
+- **Checks.** `svg check` reports unsupported flutter_svg features at their original
+  source positions. `--icon` checks for a single explicit colour, a square `viewBox`,
+  no raster images or strokes, and the byte limit set by `--max-bytes` (default 8192).
+  The default renderer checks also run through `tinker check`.
 - **Strokes to fills.** Icon font generators and other fill-only consumers drop strokes or
   close an open path into a blob. Every stroke becomes a closed fill outline -- width, caps,
   joins, miter limit and dashes honoured -- overlapping contours are united under the non-zero
