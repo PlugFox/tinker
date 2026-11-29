@@ -32,11 +32,7 @@ fn analyze(flutter: &Path) -> std::io::Result<()> {
     fs::create_dir(&lib)?;
     fs::write(
         root.join("pubspec.yaml"),
-        concat!(
-            "name: svg2canvas_fixtures\n",
-            "environment:\n  sdk: '>=3.0.0 <4.0.0'\n",
-            "dependencies:\n  flutter:\n    sdk: flutter\n",
-        ),
+        include_str!("flutter_analyzer/pubspec.yaml"),
     )?;
     fs::write(root.join("analysis_options.yaml"), "")?;
 

@@ -43,6 +43,9 @@ jobs:
           version: 2026.11.12
           install: true
           cache: true
+      - name: Prime the Flutter Pub cache
+        shell: bash
+        run: mise exec -- bash .github/scripts/prime-flutter-pub-cache.sh
       # Every test, the ignored slow tier included: a reference tool that is missing fails here
       # instead of passing (D-021).
       - name: Every test, the slow tier included
@@ -68,6 +71,9 @@ jobs:
           version: 2026.11.12
           install: true
           cache: true
+      - name: Prime the Flutter Pub cache
+        shell: bash
+        run: mise exec -- bash .github/scripts/prime-flutter-pub-cache.sh
       # Every snapshot matches, and none is left that no test reads any more.
       - name: No snapshot changed or orphaned
         run: >-
@@ -90,6 +96,9 @@ jobs:
           version: 2026.11.12
           install: true
           cache: true
+      - name: Prime the Flutter Pub cache
+        shell: bash
+        run: mise exec -- bash .github/scripts/prime-flutter-pub-cache.sh
       # cargo-llvm-cov's own `--profile` is cargo's: nextest's profile goes by its variable.
       - name: Line coverage of the workspace
         run: >-

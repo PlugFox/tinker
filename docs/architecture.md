@@ -203,6 +203,9 @@ and its dependencies again:
 - **Slow tests** wrap each case with `tinker_testkit::slow::trial`, then call
   `tinker_testkit::slow::main` with the trials from the `tests/slow.rs` entry point. The
   slow tier can also analyze a generator's output with tools such as `flutter analyze`.
+  The release gate primes the Flutter Pub cache from the analyzer fixture's
+  [pubspec](../crates/tinker_svg/tests/flutter_analyzer/pubspec.yaml) before running the
+  offline trial.
 - **Snapshots** are named explicitly, since nextest runs every test in a process of its own
   (insta's automatic names restart in each); for the same reason a cache in a `OnceLock`
   saves nothing between tests.
