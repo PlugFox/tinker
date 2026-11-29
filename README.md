@@ -35,7 +35,7 @@ lefthook install                  # the commit hook (lefthook.yml)
 ```sh
 cargo build
 cargo tinker -- --help            # the binary from source
-cargo test --workspace
+cargo nextest run --workspace     # the tests (cargo-nextest, pinned in mise.toml)
 ```
 
 ## Where things are written down
@@ -51,6 +51,7 @@ cargo test --workspace
 | [docs/decisions.md](docs/decisions.md) | every decision and why, and the open questions |
 | [docs/references.md](docs/references.md) | what tinker depends on, ports from or runs |
 | [docs/debt.md](docs/debt.md) | what is knowingly owed |
+| [docs/unattended.md](docs/unattended.md) | the rules of a card worked on unattended |
 
 ## License
 

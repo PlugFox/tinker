@@ -1,0 +1,110 @@
+# #56: the test infrastructure -- the mutant runner (ported from PlugFox/bosun), the
+# dependency rules of D-019, the fixture lint and the coverage floors.
+
+[[mutant]]
+name = "mutant_xtask_registry_duplicate_allowed"
+breaks = "the registry accepts the same entry twice"
+package = "xtask"
+test = "mutants::tests::the_same_entry_twice_is_refused_and_the_same_name_in_another_package_is_not"
+
+[[mutant]]
+name = "mutant_xtask_registry_unknown_key_allowed"
+breaks = "the registry ignores a key it does not know"
+package = "xtask"
+test = "mutants::tests::an_unknown_key_or_a_check_of_two_kinds_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_no_build_step"
+breaks = "the runner calls a mutant that does not build red"
+package = "xtask"
+test = "mutants::tests::a_build_failure_is_not_red"
+
+[[mutant]]
+name = "mutant_xtask_disk_full_unnamed"
+breaks = "a build that failed on a full disk is called a broken mutant"
+package = "xtask"
+test = "mutants::tests::a_full_disk_is_named_in_the_outcome"
+
+[[mutant]]
+name = "mutant_xtask_mutant_dir_kept"
+breaks = "a judged mutant's target directory is never deleted"
+package = "xtask"
+test = "mutants::tests::a_judged_mutant_leaves_no_target_directory"
+
+[[mutant]]
+name = "mutant_xtask_runner_bare_cfg"
+breaks = "the runner passes the bare name, which no source tests"
+package = "xtask"
+test = "mutants::tests::the_mutated_command_carries_the_mutant_as_a_value_of_one_key"
+
+[[mutant]]
+name = "mutant_xtask_bare_cfg_allowed"
+breaks = "a bare mutant cfg, never switched on, passes the scan"
+package = "xtask"
+test = "mutants::tests::a_bare_mutant_cfg_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_issue_filter_ignored"
+breaks = "--issue selects every issue's mutants"
+package = "xtask"
+test = "mutants::tests::selection_by_issue"
+
+[[mutant]]
+name = "mutant_xtask_domain_edge_allowed"
+breaks = "a domain may depend on another domain"
+package = "xtask"
+test = "deps::tests::a_domain_that_depends_on_another_domain_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_layer_unchecked"
+breaks = "a crate without a layer passes"
+package = "xtask"
+test = "deps::tests::a_crate_without_a_layer_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_dev_only_unchecked"
+breaks = "a dev-only lib may be a normal dependency"
+package = "xtask"
+test = "deps::tests::a_dev_only_lib_is_never_a_normal_dependency"
+
+[[mutant]]
+name = "mutant_xtask_core_runtime_allowed"
+breaks = "core may reach an async runtime"
+package = "xtask"
+test = "deps::tests::core_may_not_reach_an_async_runtime"
+
+[[mutant]]
+name = "mutant_xtask_fixture_home_allowed"
+breaks = "a real home directory in a fixture passes"
+package = "xtask"
+test = "fixtures::tests::a_home_directory_in_a_fixture_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_fixture_email_allowed"
+breaks = "a real e-mail address in a fixture passes"
+package = "xtask"
+test = "fixtures::tests::an_e_mail_address_outside_the_example_domains_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_fixture_token_allowed"
+breaks = "a token or a private key in a fixture passes"
+package = "xtask"
+test = "fixtures::tests::a_token_or_a_private_key_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_fixture_size_unchecked"
+breaks = "a fixture of any size passes"
+package = "xtask"
+test = "fixtures::tests::a_fixture_over_the_size_limit_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_fixture_binary_unchecked"
+breaks = "a binary fixture of an unlisted kind passes"
+package = "xtask"
+test = "fixtures::tests::a_binary_of_an_unlisted_kind_is_refused"
+
+[[mutant]]
+name = "mutant_xtask_coverage_floor_ignored"
+breaks = "a crate below its coverage floor passes the gate"
+package = "xtask"
+test = "coverage::tests::a_crate_below_its_floor_fails"

@@ -1,0 +1,146 @@
+# The pre-release gate (D-023): what CI after landing leaves out. The slow tier on the three
+# hosts, every mutant, line coverage against the floors of xtask/coverage.toml, every feature of
+# the binary built alone, and no orphaned snapshot. A release is a closed milestone and a green
+# gate: run it by hand before a release is tagged (`gh workflow run gate.yml`); the release
+# workflow (#21) will call it first. Actions are pinned by commit; the comment names the
+# release.
+name: gate
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # mise installs the reference tools of the slow tier (mise.gate.toml) beside mise.toml's.
+  MISE_ENV: gate
+
+jobs:
+  tests:
+    name: tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.11.12
+          install: true
+          cache: true
+      # Every test, the ignored slow tier included: a reference tool that is missing fails here
+      # instead of passing (D-021).
+      - name: Every test, the slow tier included
+        run: cargo nextest run --workspace --all-targets --locked --profile gate --run-ignored all
+      - name: Doc tests
+        run: cargo test --workspace --doc --locked
+      # A card builds the binary with its own domain alone; this proves every domain does.
+      - name: Every feature of the binary builds alone
+        run: cargo hack check --package tinker --each-feature --no-dev-deps --locked
+
+  snapshots:
+    name: snapshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.11.12
+          install: true
+          cache: true
+      # Every snapshot matches, and none is left that no test reads any more.
+      - name: No snapshot changed or orphaned
+        run: >-
+          cargo insta test --workspace --check --unreferenced reject --include-ignored
+          --test-runner nextest --nextest-profile gate
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml lists llvm-tools, which cargo-llvm-cov reads coverage with.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: 2026.11.12
+          install: true
+          cache: true
+      # cargo-llvm-cov's own `--profile` is cargo's: nextest's profile goes by its variable.
+      - name: Line coverage of the workspace
+        run: >-
+          cargo llvm-cov nextest --workspace --locked --run-ignored all
+          --json --summary-only --output-path target/coverage.json
+        env:
+          NEXTEST_PROFILE: gate
+      - name: Every crate at or above its floor
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            echo '### Line coverage per crate'
+            echo '```'
+            cargo xtask coverage target/coverage.json --check
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Mutants (D-022): the platform-independent ones are sharded on Linux; a mutant bound to a
+  # platform runs only there. `mutants` is the check that gathers them.
+  mutant-shards:
+    name: mutants (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: shard 1/4, os: ubuntu-latest, args: --shard 1/4 }
+          - { name: shard 2/4, os: ubuntu-latest, args: --shard 2/4 }
+          - { name: shard 3/4, os: ubuntu-latest, args: --shard 3/4 }
+          - { name: shard 4/4, os: ubuntu-latest, args: --shard 4/4 }
+          - { name: windows, os: windows-latest, args: --platform-only }
+          - { name: macos, os: macos-latest, args: --platform-only }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned toolchain
+        shell: bash
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.name }}
+      - name: Every selected mutant goes red
+        run: cargo xtask mutants ${{ matrix.args }}
+
+  mutants:
+    name: mutants
+    needs: mutant-shards
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        run: test "${{ needs.mutant-shards.result }}" = success

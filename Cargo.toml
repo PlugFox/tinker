@@ -1,10 +1,12 @@
 [workspace]
 resolver = "3"
-# One crate per tool domain (D-010): `tinker_core` beneath, the domains on it, the
-# frontends on top. A change to one domain rebuilds that domain and the binary, and a heavy
-# dependency (a GPU stack, a C++ encoder, a set of grammars) stays behind its own crate and
-# feature instead of slowing every build of the tree (docs/architecture.md).
-members = ["crates/*"]
+# A crate per group of commands that share dependencies (D-010, D-019): `tinker_core`
+# beneath, the domains and the libs on it, the frontends on top, each crate's layer declared
+# in its `[package.metadata.tinker]` and checked by `cargo xtask check-deps`. A change to one
+# domain rebuilds that domain and the binary, and a heavy dependency (a GPU stack, a C++
+# encoder, a set of grammars) stays behind its own crate and feature instead of slowing every
+# build of the tree (docs/architecture.md). `xtask` holds the repository's tasks.
+members = ["crates/*", "xtask"]
 
 [workspace.package]
 version = "0.0.0"
@@ -23,6 +25,10 @@ publish = false
 unsafe_code = "deny"
 missing_debug_implementations = "warn"
 unreachable_pub = "warn"
+# The one cfg key of the mutants (D-022): `--cfg mutant="mutant_<name>"`, tested in the code
+# with `cfg!(mutant = "mutant_<name>")`. Declared once with any value and never edited for a
+# mutant: the registry is `xtask/mutants/<issue>.toml`.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(mutant, values(any()))'] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
@@ -42,6 +48,15 @@ unused_dependencies = "deny"
 # from each command's input type, so this pin is also the CLI half of that contract.
 clap = { version = "4.6", features = ["derive"] }
 
+# The repository's tasks (xtask/, `cargo xtask`): the resolved graph of the dependency rules,
+# the fixture lint's patterns, the JSON of cargo-llvm-cov, the mutant registry and the
+# manifests, and temporary directories for their tests.
+cargo_metadata = "0.23"
+regex = "1"
+serde_json = "1"
+tempfile = "3"
+toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
+
 [profile.release]
 # A release binary is what the GitHub Action downloads and what an agent starts on every
 # MCP call: start-up and size matter there more than the build's minutes.
@@ -52,7 +67,9 @@ codegen-units = 1
 debug = "line-tables-only"
 
 # Codecs, mesh processing and regex engines are unusably slow at opt-level 0, and the
-# tests run them on real fixtures. Dependencies are built once and never stepped through;
-# our own crates stay at 0 so a debugger still works on them.
+# tests run them on real fixtures. Dependencies are built once and never stepped through, so
+# their debug info is not worth its link time either: every test binary links them again. Our
+# own crates stay at 0 with debug info, so a debugger still works on them.
 [profile.dev.package."*"]
 opt-level = 2
+debug = false

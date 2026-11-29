@@ -14,3 +14,5 @@ global-min-publish-age = "3 days"
 # The binary from source, from anywhere in the tree: `cargo tinker -- --help`.
 [alias]
 tinker = ["run", "--quiet", "--package", "tinker", "--"]
+# The repository's tasks (#56): `cargo xtask help` lists them.
+xtask = ["run", "--quiet", "--package", "xtask", "--"]

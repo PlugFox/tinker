@@ -1,0 +1,5 @@
+# Line-coverage floors of the pre-release gate (D-023), in percent of lines, per crate:
+# `cargo xtask coverage <JSON> --check` fails a crate below its floor. A floor is set once a gate
+# has measured its crate, and raised deliberately; it is never lowered to make a gate pass.
+
+[floors]

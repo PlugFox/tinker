@@ -1,0 +1,23 @@
+# cargo-nextest, the runner of every test (D-021). `cargo nextest run -p <crate>` is one crate's
+# fast tier, what a card runs; `--workspace` is what CI runs after landing; the pre-release gate
+# (D-023) adds the slow tier with `--run-ignored all --profile gate`. Doc tests are
+# `cargo test --doc`: nextest does not run them. docs/architecture.md, "Testing".
+
+[profile.default]
+# No retries: a flaky test must show.
+retries = 0
+fail-fast = false
+# Report a test slower than 60 s; terminate one after 5 periods.
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+[profile.ci]
+# CI after landing (.github/workflows/ci.yml): per-test durations land in
+# target/nextest/ci/junit.xml, the input for finding what makes the suite slow.
+junit = { path = "junit.xml" }
+
+[profile.gate]
+# The pre-release gate (.github/workflows/gate.yml): the slow tier as well -- differential tests
+# against reference tools, renders, corpora -- with more time each. Test groups for the GPU and
+# for external programs join here with the first tests that need them.
+junit = { path = "junit.xml" }
+slow-timeout = { period = "120s", terminate-after = 10 }

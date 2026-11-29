@@ -4,5 +4,6 @@
 channel = "1.100.0"
 profile = "minimal"
 # rust-analyzer is listed because agents navigate by LSP symbols instead of reading whole
-# files, and without the component the language server does not start.
-components = ["rustfmt", "clippy", "rust-analyzer"]
+# files, and without the component the language server does not start. llvm-tools is what
+# cargo-llvm-cov reads coverage with: a feature's coverage and the pre-release gate (D-023).
+components = ["rustfmt", "clippy", "rust-analyzer", "llvm-tools"]

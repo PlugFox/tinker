@@ -1,0 +1,6 @@
+# The reference tools of the slow tier (D-021): a differential test compares a command with the
+# tool it was ported from, and a render test needs its renderer. The pre-release gate
+# (.github/workflows/gate.yml) installs them beside mise.toml's with `MISE_ENV=gate`; locally,
+# `MISE_ENV=gate mise install`. A tool joins with the first slow test that runs it.
+
+[tools]

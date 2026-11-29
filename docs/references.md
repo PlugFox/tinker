@@ -26,6 +26,23 @@ How a project may be used:
 | ratatui, ratatui-image | MIT | depend | the TUI and images in the terminal |
 | rmcp (the Rust MCP SDK) | check at import | depend | the MCP server |
 | dist | MIT OR Apache-2.0 | run | release archives for the Action |
+| datatest-stable | MIT OR Apache-2.0 | depend (dev) | one test per fixture folder (D-021) |
+| libtest-mimic | MIT OR Apache-2.0 | depend (dev) | the slow tier's harness: tests listed as ignored |
+
+## Tests and repository tasks
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| cargo-nextest | Apache-2.0 OR MIT | run | the test runner (D-021) |
+| cargo-llvm-cov | Apache-2.0 OR MIT | run | line coverage, per crate and in the gate (D-023) |
+| cargo-insta (insta's CLI) | Apache-2.0 | run | reviewing snapshots; orphaned snapshots in the gate |
+| cargo-hack | Apache-2.0 OR MIT | run | every feature of the binary built alone, in the gate |
+| PlugFox/bosun, `xtask/` | MIT OR Apache-2.0 | port | the mutant runner and its registry (D-022); the shape of the dependency rules and of the fixture lint |
+| cargo_metadata | MIT | depend | the resolved graph `cargo xtask check-deps` reads |
+| toml_edit | MIT OR Apache-2.0 | depend | the mutant registry, the coverage floors, the manifests' lints |
+| regex | MIT OR Apache-2.0 | depend | the fixture lint's patterns |
+| serde_json | MIT OR Apache-2.0 | depend | the JSON of cargo-llvm-cov |
+| tempfile | MIT OR Apache-2.0 | depend (dev) | the xtask's tests |
 
 ## check
 
