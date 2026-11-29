@@ -52,7 +52,6 @@ serde_ignored = "0.1"
 serde_path_to_error = "0.1"
 # Keep JSON key order the same in isolated and workspace builds.
 serde_json = { version = "1", features = ["preserve_order"] }
-serde-saphyr = "2"
 
 # The MCP frontend (D-004).
 filedescriptor = "0.8"
@@ -73,6 +72,14 @@ semver = "1"
 # SVG source checks and normalization.
 roxmltree = "0.21"
 usvg = { version = "0.50", default-features = false }
+
+# Raster image checks and Flutter asset manifests.
+globset = "0.4"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+exif = { package = "kamadak-exif", version = "0.6" }
+kurbo = "0.13"
+moxcms = "0.8"
+serde-saphyr = { version = "2.2", default-features = false, features = ["deserialize"] }
 
 # Shared concrete syntax trees. ast-grep-language 0.51 uses the same tree-sitter 0.27 runtime.
 ast-grep-config = "0.51.3"

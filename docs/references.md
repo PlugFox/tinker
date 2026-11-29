@@ -88,8 +88,10 @@ How a project may be used:
 | image, image-webp | MIT OR Apache-2.0 | depend | decoding and encoding raster formats |
 | oxipng | MIT | depend | lossless PNG optimization |
 | kamadak-exif | BSD-2-Clause | depend | reading EXIF |
-| image_hasher | MIT OR Apache-2.0 | depend | perceptual duplicates |
-| lcms2 | MIT | depend | colour profiles |
+| moxcms | BSD-3-Clause OR Apache-2.0 | depend | identifying embedded colour profiles in Rust |
+| globset | MIT OR Unlicense | depend | workspace-relative image budget patterns |
+| serde-saphyr | MIT OR Apache-2.0 | depend | Flutter asset declarations |
+| kurbo | MIT OR Apache-2.0 | depend | Android vector drawable geometry |
 | libimagequant, pngquant | GPL-3.0 | run | lossy PNG quantization, never linked |
 | libwebp | BSD-3-Clause | depend, optional | lossy WebP |
 | etagere, guillotiere | MIT OR Apache-2.0 | depend | atlas packing |

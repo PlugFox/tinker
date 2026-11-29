@@ -7,6 +7,8 @@ use tinker_core::{GROUPS, Registry, builtin, cli};
 pub(crate) fn registry() -> Registry {
     let mut registry = Registry::new(GROUPS);
     builtin::register(&mut registry);
+    #[cfg(feature = "image")]
+    tinker_image::register(&mut registry);
     #[cfg(feature = "l10n")]
     tinker_l10n::register(&mut registry);
     #[cfg(feature = "lint")]

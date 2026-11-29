@@ -116,6 +116,33 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 
 ## image -- raster images and textures
 
+- `tinker image check [PATH...]` checks PNG, JPEG and WebP files. Image paths are scoped to
+  the workspace. Each matching `[[image.check.budgets]]` entry applies its own limits.
+
+  ```toml
+  [image.check]
+  app_store_icons = ["artwork/submission.png"]
+  adaptive_foregrounds = ["artwork/adaptive/*.png"]
+
+  [[image.check.budgets]]
+  glob = "assets/photos/**/*.jpg"
+  max_bytes = 250000
+  max_width = 1920
+  max_height = 1080
+  ```
+
+  The checker also reads native App Store icon catalog entries and Android adaptive icon
+  foreground and monochrome resource declarations. It tests raster alpha bounds and
+  Android vector paths against the centered safe zone. A format recommendation or
+  perceptual match is advisory. Flutter density variants are excluded from duplicate findings.
+- `tinker flutter assets check [PATH...]` reads each package's `pubspec.yaml` and static
+  Dart strings. A directory asset includes its immediate files, and individual raster
+  assets may use the lowest existing variant as a fallback for a missing 1× file.
+  The checker requires both 2× and 3× variants of declared PNG, JPEG and WebP images
+  and checks the dimensions of every discovered density against the base. An unused
+  asset warning means no static reference was found. Dynamically assembled names or
+  consumers in other packages may still use the asset.
+
 - **Checks.**
   - Budgets per path glob: a landing page's images are not a test fixture's.
   - Format fit: a photograph stored as PNG, an alpha channel that is fully opaque, a

@@ -24,8 +24,16 @@ pub const GROUPS: &[Group] = &[
         about: "Dart code generated from assets",
     },
     Group {
+        path: &["flutter", "assets"],
+        about: "Assets bundled with a Flutter project",
+    },
+    Group {
         path: &["flutter", "l10n"],
         about: "Flutter localization resources and Dart usage",
+    },
+    Group {
+        path: &["image"],
+        about: "Raster image checks and optimization",
     },
     Group {
         path: &["svg"],

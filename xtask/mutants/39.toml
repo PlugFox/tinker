@@ -1,0 +1,79 @@
+# #39: Raster diagnostics and Flutter assets.
+
+[[mutant]]
+name = "mutant_image_budget_ignored"
+breaks = "configured image byte and dimension limits are ignored"
+package = "tinker_image"
+test = "tests::budgets_follow_workspace_relative_globs"
+
+[[mutant]]
+name = "mutant_image_never_photographic"
+breaks = "a photo stored as a PNG passes the format fit check"
+package = "tinker_image"
+test = "tests::photo_rule_distinguishes_detailed_imagery_from_flat_art"
+
+[[mutant]]
+name = "mutant_image_opaque_alpha_ignored"
+breaks = "fully opaque alpha channels are omitted from the report"
+package = "tinker_image"
+test = "tests::alpha_profile_and_gps_are_checked_from_decoded_metadata"
+
+[[mutant]]
+name = "mutant_image_profile_ignored"
+breaks = "a Display P3 profile passes the sRGB check"
+package = "tinker_image"
+test = "tests::alpha_profile_and_gps_are_checked_from_decoded_metadata"
+
+[[mutant]]
+name = "mutant_image_ignores_gps"
+breaks = "the image checker ignores GPS coordinates in EXIF"
+package = "tinker_image"
+test = "tests::alpha_profile_and_gps_are_checked_from_decoded_metadata"
+
+[[mutant]]
+name = "mutant_image_duplicates_ignored"
+breaks = "the same picture in two formats is omitted from the report"
+package = "tinker_image"
+test = "tests::perceptual_matches_cross_format_and_size_but_skip_density_siblings"
+
+[[mutant]]
+name = "mutant_image_store_icon_unchecked"
+breaks = "a small alpha-channel App Store icon passes"
+package = "tinker_image"
+test = "tests::native_catalogs_find_custom_icons_and_enforce_store_constraints"
+
+[[mutant]]
+name = "mutant_image_safe_zone_ignored"
+breaks = "a foreground with pixels outside the safe zone passes"
+package = "tinker_image"
+test = "tests::native_catalogs_find_custom_icons_and_enforce_store_constraints"
+
+[[mutant]]
+name = "mutant_flutter_asset_declarations_ignored"
+breaks = "undeclared asset references pass"
+package = "tinker_image"
+test = "tests::flutter_checks_local_references_and_exact_density_with_variant_only_fallback"
+
+[[mutant]]
+name = "mutant_flutter_missing_asset_ignored"
+breaks = "a declared asset without files passes"
+package = "tinker_image"
+test = "tests::flutter_checks_local_references_and_exact_density_with_variant_only_fallback"
+
+[[mutant]]
+name = "mutant_flutter_unused_asset_ignored"
+breaks = "a declared but statically unreferenced asset passes"
+package = "tinker_image"
+test = "tests::flutter_checks_local_references_and_exact_density_with_variant_only_fallback"
+
+[[mutant]]
+name = "mutant_flutter_resolution_variant_ignored"
+breaks = "a Flutter asset without the two required densities passes"
+package = "tinker_image"
+test = "tests::flutter_checks_local_references_and_exact_density_with_variant_only_fallback"
+
+[[mutant]]
+name = "mutant_flutter_resolution_size_ignored"
+breaks = "an incorrectly scaled resolution variant passes"
+package = "tinker_image"
+test = "tests::flutter_checks_local_references_and_exact_density_with_variant_only_fallback"
