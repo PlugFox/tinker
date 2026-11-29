@@ -117,10 +117,11 @@ native libdeflate even when configured to compress with Zopfli.
 
 | Project | Licence | Use | For |
 |---|---|---|---|
-| gltf | MIT OR Apache-2.0 | depend | reading glTF and GLB |
-| Khronos glTF-Validator | Apache-2.0 | run or port | validity of a model |
-| glTF Transform | MIT | port | pruning, deduplication, simplification, compression |
-| meshoptimizer (`meshopt` crate) | MIT | depend | simplification, levels of detail, vertex cache order |
+| [Khronos glTF 2.0](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html) | Khronos specification | format | scene graph, resource references and mesh topology |
+| [gltf](https://github.com/gltf-rs/gltf) | MIT OR Apache-2.0 | depend | reading glTF and GLB |
+| [Khronos glTF-Validator](https://github.com/KhronosGroup/glTF-Validator) | Apache-2.0 | run | optional validation of a model |
+| [glTF Transform](https://github.com/donmccurdy/glTF-Transform) | MIT | run (dev) | reference for pruning, deduplication and simplification |
+| [meshopt-pure](https://github.com/qbart/meshopt-pure) | MIT | depend | Rust port of [meshoptimizer](https://github.com/zeux/meshoptimizer) for simplification and vertex cache and fetch order |
 
 ## regex and coverage
 

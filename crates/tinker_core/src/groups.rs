@@ -36,6 +36,10 @@ pub const GROUPS: &[Group] = &[
         about: "Flutter localization resources and Dart usage",
     },
     Group {
+        path: &["gltf"],
+        about: "Analyze, check and optimize glTF models",
+    },
+    Group {
         path: &["image"],
         about: "Raster image checks and optimization",
     },

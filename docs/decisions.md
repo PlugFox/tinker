@@ -93,14 +93,15 @@ lives where the `→` points, never here twice.
 
 [[D-023]] [accepted] A release is a closed milestone and a green pre-release gate (`.github/workflows/gate.yml`): the slow tier on Linux, macOS and Windows, every mutant, line coverage against per-crate floors, every feature of the binary built alone. Decided 2026-11-29.
   why: the expensive checks run once per batch of issues rather than on every push.
-  consequence: the milestones are the releases -- 0.1 Foundation, 0.2 Lint, 0.3 Flutter assets.
+  consequence: the milestones are the releases -- 0.1 Foundation, 0.2 Lint, 0.3 Flutter assets,
+  0.4 glTF.
   → .github/workflows/gate.yml
 
 ## Open questions
 
 [[O-1]] What "shader code generation" covers first: typed uniform setters, a function library inserted with its dependencies, or translation between shading languages.
 
-[[O-2]] Which targets the glTF budget profiles are written for: a game engine, three.js and model-viewer on the web, Flutter's 3D renderer, AR viewers.
+[[O-2]] Which targets the glTF budget profiles are written for: a game engine, three.js and model-viewer on the web, Flutter's 3D renderer, AR viewers. The 0.4 milestone uses named project-defined profiles. Engine-specific presets can be decided when a target has measured budgets.
 
 [[O-3]] Whether `learn` is a command that calls a language model with the user's key, or a maintainer's method for curating built-in rules.
 
