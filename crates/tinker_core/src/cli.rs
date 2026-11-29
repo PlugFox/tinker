@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::error::ErrorKind;
+use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 
 use crate::{Ctx, DynCommand, Error, Exit, Group, Registry, changes};
@@ -127,10 +128,58 @@ pub(crate) fn run_with_context(
         }
     };
 
-    match dispatch(registry, &matches, stdout, stderr, context) {
+    run_matches_with_context(registry, &matches, stdout, stderr, context)
+}
+
+/// Dispatch arguments parsed from the command tree built by [`command`].
+pub fn run_matches(
+    registry: &Registry,
+    matches: &ArgMatches,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> Exit {
+    run_matches_with_context(registry, matches, stdout, stderr, |root| {
+        registry.context(root)
+    })
+}
+
+fn run_matches_with_context(
+    registry: &Registry,
+    matches: &ArgMatches,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    context: impl FnOnce(&Path) -> Result<Ctx, Error>,
+) -> Exit {
+    match dispatch(registry, matches, stdout, stderr, context) {
         Ok(exit) => exit,
         Err(error) => print_error(&error, stderr),
     }
+}
+
+/// Read the shared workspace option for a separately launched frontend.
+///
+/// # Errors
+///
+/// Returns a usage error if CLI output or file-preview options are explicitly supplied.
+pub fn frontend_root(matches: &ArgMatches) -> Result<&Path, Error> {
+    for option in [FORMAT, DRY_RUN] {
+        if matches.value_source(option) == Some(ValueSource::CommandLine) {
+            return Err(Error::Usage(format!(
+                "--{option} is only available when invoking commands from the CLI"
+            )));
+        }
+    }
+    // Mutant (`mutant_mcp_launch_ignores_root`): give the frontend the current directory.
+    if cfg!(mutant = "mutant_mcp_launch_ignores_root") {
+        return Ok(Path::new("."));
+    }
+    Ok(workspace_root(matches))
+}
+
+fn workspace_root(matches: &ArgMatches) -> &Path {
+    matches
+        .get_one::<PathBuf>(ROOT)
+        .map_or(Path::new("."), PathBuf::as_path)
 }
 
 fn dispatch(
@@ -145,10 +194,7 @@ fn dispatch(
         path.push(name);
         matches = child;
     }
-    let root = matches
-        .get_one::<PathBuf>(ROOT)
-        .map_or(Path::new("."), PathBuf::as_path);
-    let ctx = context(root)?;
+    let ctx = context(workspace_root(matches))?;
 
     // Mutant (`mutant_cli_first_leaf_runs`): dispatch to the first command in the matched group.
     let command = if cfg!(mutant = "mutant_cli_first_leaf_runs") {

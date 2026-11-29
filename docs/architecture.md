@@ -1,7 +1,7 @@
 # Architecture
 
-The intended shape. The binary, core, test kit, `tinker_svg` and `xtask` exist. The remaining
-crates are planned in the issues.
+The intended shape. The binary, core, test kit, `tinker_svg`, `tinker_mcp` and `xtask`
+exist. The remaining crates are planned in the issues.
 
 ## Layers
 
@@ -16,7 +16,7 @@ layer = "domain"
 | Layer | Crates | May depend on |
 |---|---|---|
 | bin | `tinker`: the CLI, and `tinker mcp`, `tinker tui` | everything but tools; each domain behind a cargo feature, all on by default |
-| frontend | `tinker_mcp`, `tinker_tui` | core and libs: they take a `&Registry`, never a domain |
+| frontend | `tinker_mcp`, `tinker_tui` | core and libs. The binary supplies their registry. |
 | domain | `tinker_svg`, `tinker_lint`, `tinker_shader`, ... | core and libs, never another domain unless a decision says so (D-010) |
 | lib | `tinker_testkit` (dev-only), `tinker_syntax`, ... | core; a lib registers no commands |
 | core | `tinker_core` | no workspace crate, and no async runtime |

@@ -1,0 +1,134 @@
+---
+source: crates/tinker_mcp/tests/fixtures.rs
+expression: "serde_json::to_string_pretty(tools).unwrap()"
+---
+[
+  {
+    "name": "fixture-panic",
+    "description": "Panic for the synthetic test",
+    "inputSchema": {
+      "type": "object",
+      "title": "Empty",
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Array_of_string"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "_meta": {
+      "io.github.plugfox.tinker/toolset": "fixture-panic"
+    }
+  },
+  {
+    "name": "fixture-write",
+    "description": "Propose writing a synthetic file",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "apply": {
+          "type": "boolean",
+          "default": false,
+          "description": "Apply the proposed file changes"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "WriteInput",
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "WriteOutput",
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false
+    },
+    "_meta": {
+      "io.github.plugfox.tinker/toolset": "fixtures"
+    }
+  },
+  {
+    "name": "svg_fixture-read",
+    "description": "Read a synthetic message",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "options"
+      ],
+      "title": "ReadInput",
+      "$schema": "https://json-schema.org/draft/2020-12/schema"
+    },
+    "outputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "Array_of_string"
+        }
+      },
+      "required": [
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true
+    },
+    "_meta": {
+      "io.github.plugfox.tinker/toolset": "svg"
+    }
+  }
+]

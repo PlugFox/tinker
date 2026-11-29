@@ -65,26 +65,27 @@ runs on Linux only.
 
 ## MCP server
 
-`tinker mcp`: every command is a tool for a coding agent, over stdio.
+`tinker mcp --root <DIR>` serves every registered command as a tool over stdio. The
+workspace defaults to the current directory. The binary includes the frontend through
+its default `mcp` feature.
 
-- **Schemas** come from the same input and output types as the CLI (D-009). They are handed
-  to the MCP SDK as JSON values, so the SDK's own schema library never has to match ours.
+- **Schemas** come from the same input and output types as the CLI (D-009). The frontend
+  inlines local schema definitions before passing JSON values to the SDK. An output
+  schema for an array or scalar describes the result inside a `result` field, which lets
+  clients that require object-shaped structured content receive the same results.
 - **Names.** A tool is named by its command's path joined with `_`
   (`flutter_generate_svg2canvas`, D-018); with a client's prefix (`mcp__tinker__`) a name
   stays within 64 characters.
-- **Context budget.** Dozens of tool schemas cost an agent tokens on every turn and make
-  choosing worse, and not every client loads tools lazily. Tools are grouped into
-  toolsets -- by default the first segment of the path (`--toolsets flutter,svg,dart`); a
-  client may also use two meta-tools, `list_commands` and `run`, instead of one tool per
-  command.
-- **The transport is stdout.** Nothing else may print there: the server moves stdout to
-  stderr for everything but the protocol, and a panic in a command becomes the tool's error.
+- **Toolsets** are listed in `_meta.io.github.plugfox.tinker/toolset` and default to the
+  first segment of the command path. Filtering and the `list_commands` and `run` meta-tools
+  are planned to reduce the number of tool schemas a client needs to load.
+- **Stdio.** The process reserves its original stdout for protocol messages and sends
+  ordinary stdout to stderr. Command panics return tool errors while the service stays open.
 - **Safety.** Every tool carries the MCP annotations (`readOnlyHint`, `destructiveHint`,
-  `idempotentHint`) from its metadata. A writing tool runs as a dry run unless the call
-  asks otherwise, and never writes outside the workspace root (D-014).
-- **Results.** A summary in the response; anything larger written to a file and returned
-  as a path; images -- a rendered shader, a screenshot from a phone, a density heat map --
-  returned as image content, so the agent can look at them.
+  `idempotentHint`) from its metadata. A writing tool returns a diff and applies its
+  proposed changes within the workspace only when the caller sends `"apply": true` (D-014).
+- **Results.** The response carries structured JSON and a text copy for clients. Returning
+  long results as paths and images as image content is planned for later commands.
 - **Long operations** -- a trace capture, a screen recording -- report progress and stop
   when cancelled, or follow a start and stop pair of tools.
 - **Feedback loop.** An agent's hook can run `check` on the files it just edited and get

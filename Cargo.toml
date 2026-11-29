@@ -51,6 +51,12 @@ serde = { version = "1", features = ["derive"] }
 # Keep JSON key order the same in isolated and workspace builds.
 serde_json = { version = "1", features = ["preserve_order"] }
 
+# The MCP frontend (D-004).
+filedescriptor = "0.8"
+rmcp = { version = "3.12", default-features = false, features = ["server"] }
+tinker_mcp = { path = "crates/tinker_mcp" }
+tokio = { version = "1", default-features = false }
+
 # The workspace context resolves paths, walks files and previews changes.
 dunce = "1"
 ignore = "0.4"

@@ -1,0 +1,36 @@
+[package]
+name = "tinker_mcp"
+description = "The tinker command registry over the Model Context Protocol."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+autotests = false
+
+[package.metadata.tinker]
+layer = "frontend"
+
+[[test]]
+name = "fixtures"
+harness = false
+
+[dependencies]
+filedescriptor.workspace = true
+rmcp.workspace = true
+serde_json.workspace = true
+tinker_core = { path = "../tinker_core" }
+tokio = { workspace = true, features = ["fs", "io-std", "rt", "time"] }
+
+[dev-dependencies]
+clap.workspace = true
+insta.workspace = true
+libtest-mimic.workspace = true
+schemars.workspace = true
+serde.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "process"] }
+
+[lints]
+workspace = true

@@ -29,7 +29,8 @@ How a project may be used:
 | blake3 | CC0-1.0 OR Apache-2.0 | depend | content hashes of the cache |
 | insta | Apache-2.0 | depend (dev) | snapshot tests |
 | ratatui, ratatui-image | MIT | depend | the TUI and images in the terminal |
-| rmcp (the Rust MCP SDK) | check at import | depend | the MCP server |
+| rmcp (the Rust MCP SDK) | Apache-2.0 | depend | the MCP server |
+| filedescriptor | MIT | depend | route stdout to stderr while retaining the MCP transport |
 | dist | MIT OR Apache-2.0 | run | release archives for the Action |
 | datatest-stable | MIT OR Apache-2.0 | depend (dev) | one test per fixture folder (D-021) |
 | libtest-mimic | MIT OR Apache-2.0 | depend (dev) | the slow tier's harness: tests listed as ignored |

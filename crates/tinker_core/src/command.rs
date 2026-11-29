@@ -4,6 +4,7 @@ use std::io::Write;
 
 use clap::FromArgMatches;
 use clap::parser::ValueSource;
+use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, schema_for};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -146,7 +147,11 @@ impl<C: Command> DynCommand for C {
     }
 
     fn output_schema(&self) -> Value {
-        schema_for!(C::Output).to_value()
+        SchemaSettings::default()
+            .for_serialize()
+            .into_generator()
+            .into_root_schema_for::<C::Output>()
+            .to_value()
     }
 
     fn check_defaults(&self, matches: &clap::ArgMatches) -> Result<(), String> {

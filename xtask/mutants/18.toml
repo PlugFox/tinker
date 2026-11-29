@@ -1,0 +1,37 @@
+# #18: the MCP frontend and its stdio launch.
+
+[[mutant]]
+name = "mutant_mcp_schema_refs_kept"
+breaks = "tool schemas retain their local references"
+package = "tinker_mcp"
+test = "tool_list_matches_the_registered_commands"
+
+[[mutant]]
+name = "mutant_mcp_metadata_omitted"
+breaks = "tool definitions omit metadata from their commands"
+package = "tinker_mcp"
+test = "tool_list_matches_the_registered_commands"
+
+[[mutant]]
+name = "mutant_mcp_apply_by_default"
+breaks = "a writing call without apply modifies the workspace"
+package = "tinker_mcp"
+test = "writes_require_explicit_apply_within_the_workspace"
+
+[[mutant]]
+name = "mutant_mcp_panic_unhandled"
+breaks = "a command panic is handled as a protocol failure"
+package = "tinker_mcp"
+test = "a_panicking_command_is_a_tool_error_and_the_server_keeps_serving"
+
+[[mutant]]
+name = "mutant_mcp_stdout_not_redirected"
+breaks = "command stdout goes to the protocol stream"
+package = "tinker_mcp"
+test = "stdio_keeps_command_stdout_out_of_the_protocol"
+
+[[mutant]]
+name = "mutant_mcp_launch_ignores_root"
+breaks = "the MCP frontend ignores the workspace option"
+package = "tinker"
+test = "mcp_launch_uses_the_global_root_and_keeps_cli_options_separate"

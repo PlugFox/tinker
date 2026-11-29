@@ -30,3 +30,39 @@ fn the_registry_of_the_binary_is_valid() {
         assert!(names.insert(name.clone()), "duplicate MCP tool name {name}");
     }
 }
+
+#[cfg(feature = "mcp")]
+#[test]
+fn mcp_launch_uses_the_global_root_and_keeps_cli_options_separate() {
+    use std::path::Path;
+
+    let registry = binary::registry();
+    let command = binary::command(&registry);
+    command.clone().debug_assert();
+    assert!(registry.get(&["mcp"]).is_none());
+    for args in [
+        ["tinker", "--root", "example workspace", "mcp"],
+        ["tinker", "mcp", "--root", "example workspace"],
+    ] {
+        let matches = command.clone().try_get_matches_from(args).unwrap();
+        assert_eq!(matches.subcommand_name(), Some("mcp"));
+        assert_eq!(
+            cli::frontend_root(&matches).unwrap(),
+            Path::new("example workspace")
+        );
+    }
+    let matches = command
+        .clone()
+        .try_get_matches_from(["tinker", "mcp"])
+        .unwrap();
+    assert_eq!(cli::frontend_root(&matches).unwrap(), Path::new("."));
+    for (args, flag) in [
+        (&["tinker", "--dry-run", "mcp"][..], "--dry-run"),
+        (&["tinker", "mcp", "--format", "text"][..], "--format"),
+    ] {
+        let matches = command.clone().try_get_matches_from(args).unwrap();
+        let error = cli::frontend_root(&matches).unwrap_err();
+        assert_eq!(error.exit(), tinker_core::Exit::Usage);
+        assert!(error.to_string().contains(flag));
+    }
+}
