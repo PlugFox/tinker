@@ -179,21 +179,68 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 
 ## gltf -- 3D models
 
-- **Dense nodes.** Where a model spends its triangles: triangles per unit of bounding-box
-  or surface area per node and mesh, clusters found on a voxel grid inside a mesh, the
-  distribution of edge lengths. A tiny part with as many triangles as the hull is the
-  typical finding. "Dense" is relative to the size on screen, so without a camera or a
-  profile it is a ranking, not a verdict. A heat map of density can be rendered for the
-  TUI and for an agent.
-- **Checks against a target profile.** Vertex and triangle budgets per model and per level
-  of detail, draw calls (primitives times materials), texture sizes and compression,
-  unused nodes, materials and accessors, a normal map without tangents, degenerate
-  triangles, scale and up axis, joints per vertex, required extensions the target renderer
-  lacks. The Khronos validator covers validity and is wrapped or ported. Which targets the
-  profiles are written for is open (O-2).
-- **Fixes.** Pruning and deduplication are safe; simplification to a budget and generated
-  levels of detail (meshoptimizer) are unsafe. glTF Transform is the reference for most of
-  them. USDZ and FBX are out of scope: FBX converts to glTF at the boundary.
+- **Dense nodes.** `gltf density MODEL --format json` reports mesh-local metrics and ranks
+  nodes by their share of the selected scene's triangles. Choose a scene with `--scene INDEX`, or
+  use the default scene, the first scene, or the hierarchy roots in a model with no scenes.
+  Node metrics use world transforms. Each row gives the actual triangle surface and the
+  surface of its axis-aligned bounding box. Edge lengths count each triangle's three edges in
+  eight bins. `--voxel-resolution` sets the longest grid axis (default 16, maximum 64); occupied
+  cells contain triangle centroids, and face-adjacent cells form clusters.
+  Density measures base geometry. It does not sample animation, skins or morph poses. It
+  requires readable geometry, including a fallback for compressed data, and rejects nodes that
+  need GPU instancing. A rendered heat map is future work in #42.
+- **Checks against a target profile.** `gltf check [PATH]` and the aggregate `check` look
+  for unused nodes, materials and accessors, missing tangents on normal-mapped primitives,
+  and degenerate triangles. `gltf check --validate` also runs the optional Khronos
+  validator, which `doctor` discovers as `gltf_validator`.
+  Use `[gltf.check].profile` to select the workspace default or `--profile NAME` to choose
+  one for a direct run. Profiles declare optional limits and requirements in
+  `[gltf.check.profiles.NAME]`:
+
+  ```toml
+  [gltf.check]
+  profile = "preview"
+
+  [gltf.check.profiles.preview]
+  max_vertices = 40000
+  max_triangles = 20000
+  max_draw_calls = 32
+  max_texture_width = 2048
+  max_texture_height = 2048
+  texture_formats = ["png", "jpeg", "webp", "ktx2"]
+  max_joints_per_vertex = 4
+  supported_required_extensions = ["KHR_texture_basisu"]
+  require_tangents = true
+  require_unit_root_scale = true
+  require_y_up = true
+
+  [gltf.check.profiles.preview.lods."1"]
+  max_triangles = 10000
+  ```
+
+  Render budgets use the default scene, the first scene or the implicit hierarchy roots
+  when the model has no scenes. They count primitives for each node that draws them.
+  LOD keys follow `MSFT_lod` order, starting at zero. The scale and up-axis policies check
+  root transforms. Texture limits include alternate image sources. When an opaque extension
+  can reference objects, the check skips unused-object findings. Engine-specific profiles
+  are tracked in O-2.
+- **Fixes.** `gltf prune MODEL` prunes unused objects, merges identical accessors and
+  materials, and optimizes vertex cache and fetch order. Blended primitives retain their
+  triangle order. Use `--dry-run` to preview the changes or `--output FILE.glb` to create a
+  self-contained copy. In-place `.gltf` rewrites can embed repacked binary buffers. External
+  sidecar files are left on disk.
+- **Simplification.** `gltf simplify MODEL --triangles N` targets the triangle count in
+  stored mesh definitions. `--error 0.01` bounds relative error against each primitive's size.
+  It can be used alone for error-limited simplification or combined with a triangle target.
+  The result reports the triangle count, measured error, and whether it reached the target.
+  Simplification previews by default and requires `--allow-unsafe` to write. The optimizer
+  keeps skinned and morph-target primitives out of topology simplification.
+  Repeat `--lod N` to create `MODEL.lod-N.glb` variants. With only `--lod` and `--error`, the
+  error bound applies to the variants and the source stays intact. An explicit output or a
+  LOD variant must have a new path. Rewrites that would have to remap unknown extension
+  references or retain application-specific GLB chunks fail before writing.
+
+USDZ and FBX are out of scope. FBX converts to glTF at the boundary.
 
 ## regex -- regular expressions in code
 
