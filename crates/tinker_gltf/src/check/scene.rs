@@ -1,4 +1,4 @@
-//! Geometry and draw budgets for the active scene and its MSFT_lod alternatives.
+//! Geometry and draw budgets for the active scene and its `MSFT_lod` alternatives.
 
 use std::collections::BTreeMap;
 
@@ -26,9 +26,9 @@ pub(super) fn check(
     };
     check_roots(&scene, profile, findings);
     let budget = Budget {
-        max_vertices: profile.max_vertices,
-        max_triangles: profile.max_triangles,
-        max_draw_calls: profile.max_draw_calls,
+        vertices: profile.max_vertices,
+        triangles: profile.max_triangles,
+        draw_calls: profile.max_draw_calls,
     };
     let pointer = format!("/scenes/{}", scene.index());
     if budget.has_limit() {
@@ -92,7 +92,7 @@ fn check_roots(scene: &gltf::Scene<'_>, profile: &Profile, findings: &mut Findin
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Counts {
     vertices: u64,
     triangles: u64,
@@ -174,7 +174,7 @@ pub(super) fn lod_ids(value: &Value) -> &Value {
 
 impl Budget {
     fn has_limit(&self) -> bool {
-        self.max_vertices.is_some() || self.max_triangles.is_some() || self.max_draw_calls.is_some()
+        self.vertices.is_some() || self.triangles.is_some() || self.draw_calls.is_some()
     }
 
     fn check(
@@ -192,21 +192,21 @@ impl Budget {
                 "vertex",
                 "vertices",
                 counts.vertices,
-                self.max_vertices,
+                self.vertices,
             ),
             (
                 "triangles",
                 "triangle",
                 "triangles",
                 counts.triangles,
-                self.max_triangles,
+                self.triangles,
             ),
             (
                 "draw-calls",
                 "draw call",
                 "draw calls",
                 counts.draws,
-                self.max_draw_calls,
+                self.draw_calls,
             ),
         ] {
             // Mutant (`mutant_gltf_model_budget_ignored`): skip configured scene budgets.

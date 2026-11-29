@@ -214,7 +214,7 @@ struct ValidatorReport {
 #[serde(rename_all = "camelCase")]
 struct Issues {
     num_errors: usize,
-    messages: Vec<Message>,
+    messages: Vec<Issue>,
     #[serde(default)]
     truncated: bool,
 }
@@ -242,7 +242,7 @@ impl Issues {
 }
 
 #[derive(Deserialize, PartialEq, Eq, Hash)]
-struct Message {
+struct Issue {
     code: String,
     severity: u8,
     message: String,
@@ -250,7 +250,7 @@ struct Message {
     offset: Option<u64>,
 }
 
-impl Message {
+impl Issue {
     fn emit(&self, findings: &mut Findings<'_>) {
         let severity = match self.severity {
             0 => Severity::Error,

@@ -67,7 +67,7 @@ struct Profile {
     max_triangles: Option<u64>,
     /// Maximum primitive draws in the active scene at its highest level of detail.
     max_draw_calls: Option<u64>,
-    /// Additional active-scene budgets keyed by the zero-based MSFT_lod level.
+    /// Additional active-scene budgets keyed by the zero-based `MSFT_lod` level.
     lods: BTreeMap<String, Budget>,
     /// Maximum width in pixels for any texture source.
     max_texture_width: Option<u32>,
@@ -90,9 +90,12 @@ struct Profile {
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 struct Budget {
-    max_vertices: Option<u64>,
-    max_triangles: Option<u64>,
-    max_draw_calls: Option<u64>,
+    #[serde(rename = "max_vertices")]
+    vertices: Option<u64>,
+    #[serde(rename = "max_triangles")]
+    triangles: Option<u64>,
+    #[serde(rename = "max_draw_calls")]
+    draw_calls: Option<u64>,
 }
 
 impl Command for GltfCheck {

@@ -124,12 +124,12 @@ fn tangent_and_root_policies_apply_only_as_configured() {
     add_ktx2_texture(&mut model);
     model["materials"] = json!([{"normalTexture":{"index":0}}]);
     model["meshes"][0]["primitives"][0]["material"] = json!(0);
-    let config = r#"
+    let config = r"
         [gltf.check.profiles.target]
         require_tangents = true
         require_unit_root_scale = true
         require_y_up = true
-    "#;
+    ";
     let root = fixture(&model, config);
     let (exit, report) = cli(root.path(), &["gltf", "check"]);
     assert_eq!(exit, Exit::Success, "{report}");
