@@ -13,12 +13,15 @@ publish.workspace = true
 [package.metadata.tinker]
 layer = "bin"
 
+[features]
+default = []
+
 [[bin]]
 name = "tinker"
 path = "src/main.rs"
 
 [dependencies]
-clap.workspace = true
+tinker_core = { path = "../tinker_core" }
 
 [lints]
 workspace = true

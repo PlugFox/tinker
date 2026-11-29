@@ -4,9 +4,22 @@
 //!   TUI, the GitHub Action and the MCP server all derive what they need, so a command is
 //!   written once;
 //! - the registry the frontends enumerate;
-//! - the context a command runs in: the workspace root, the content-hash cache, the
-//!   artifact directory, progress and cancellation, the thread pools and the lookup of
-//!   external programs;
-//! - the diagnostic model that `check` and every other reporting command share.
-//!
-//! A stub: none of it exists yet. This crate depends on no domain crate, ever (D-010).
+//! - the context a command runs in, with its workspace root and the registry's metadata.
+
+pub mod builtin;
+pub mod cli;
+pub mod command;
+pub mod ctx;
+pub mod error;
+pub mod groups;
+pub mod path;
+pub mod registry;
+
+pub use command::{Command, DynCommand, DynOutput, Effect, Meta, Render};
+pub use ctx::Ctx;
+pub use error::{Error, Exit, Status};
+pub use groups::{GROUPS, Group};
+pub use registry::Registry;
+
+#[cfg(test)]
+mod test_support;

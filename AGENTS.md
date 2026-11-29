@@ -14,8 +14,8 @@ These docs and this file are the agents' memory, kept for the agents' own use: u
 whenever something they say stops being true, without asking. `CLAUDE.md` only imports this
 file; edit this one.
 
-**Status: design.** The workspace builds, the binary prints its help, and nothing else
-exists yet. What is planned is in docs/; what is next is the GitHub issues.
+**Status: foundation.** The typed command and registry exist, and the CLI exposes
+`tinker commands`. The design lives in docs/ and upcoming work in GitHub issues.
 
 ## Where things are written down
 

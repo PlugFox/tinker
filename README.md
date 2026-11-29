@@ -13,14 +13,15 @@ One binary, many small tools:
 - **runtime inspection**: the repaint boundaries and layers of a running Flutter app, a
   phone over adb, a profiler trace.
 
-Every command is defined once and reachable four ways: the **CLI**, a **TUI**, a **GitHub
-Action**, and an **MCP server** for coding agents.
+Every command has one definition shared by the **CLI** and the planned **TUI**,
+**GitHub Action**, and **MCP server** for coding agents.
 
 tinker complements the tools a project already has -- formatters, type checkers, mainstream
 linters -- and covers what they leave out. It does not replace them.
 
-**Status: design.** Nothing works yet: the binary prints its help. What is planned is in
-[docs/](docs/); what comes next is the issues.
+**Status: foundation.** The CLI builds from the typed command registry.
+`tinker commands` lists the available commands. The design lives in [docs/](docs/)
+and upcoming work in GitHub issues.
 
 ## Setting up
 

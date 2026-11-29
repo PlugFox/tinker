@@ -40,40 +40,26 @@ layer = "domain"
 
 ## The typed command
 
-A command is one typed function (D-009):
-
-```rust
-pub trait Command: Send + Sync + 'static {
-    /// What the command takes. The CLI arguments, the MCP input schema and the TUI form
-    /// are derived from this one type.
-    type Input: clap::Args + DeserializeOwned + Serialize + JsonSchema + PartialEq + Debug;
-    /// What it returns: rendered as text by the CLI, as JSON for agents and scripts, as
-    /// the MCP tool result, and as the Action's outputs.
-    type Output: Serialize + JsonSchema + Render;
-
-    /// Its path, one-line summary and examples, and how it behaves: read-only or writing,
-    /// destructive or not, idempotent or not, which external programs it needs.
-    const META: Meta;
-
-    fn run(&self, ctx: &Ctx, input: Self::Input) -> Result<Self::Output, Error>;
-}
-```
+A command is one typed function (D-009). Its input defines the CLI arguments, JSON
+input schema and TUI form. Its output defines the text and JSON results, output schema
+and status. See [the command contract](../crates/tinker_core/src/command.rs).
 
 - **The path** (D-018). `Meta::path` names the command as the user calls it:
-  - one to four segments of `[a-z0-9-]`, read as namespace, group and command:
+  - one to four segments of `[a-z0-9-]`, each starting and ending with a lowercase ASCII
+    letter or digit, read as namespace, group and command:
     `["flutter", "generate", "svg2canvas"]`, `["dart", "lint", "check"]`;
   - the path is independent of the crate: `tinker_svg` and `tinker_shader` both add commands
     under `flutter generate`;
   - the inner nodes (`flutter`, `flutter generate`) are described once, in a table in
     `tinker_core`;
-  - the MCP tool name is the path joined with `_` (`flutter_generate_svg2canvas`), and the
-    default toolset is its first segment.
+  - the MCP tool name is the path joined with `_` (`flutter_generate_svg2canvas`) and can
+    have up to 51 characters. The default toolset is the first segment.
 - **The registry** collects every command. The CLI builds its tree from it, the MCP server its
   tools, the TUI its menus; none of them has a list of its own.
   - Registration is explicit (D-020): each domain crate has `pub fn register(&mut Registry)`,
     and the binary calls it under the domain's feature.
-  - The registry refuses two commands with one path, a path inside another, and an inner node
-    the table does not describe.
+  - The registry refuses invalid paths, two commands with one path, a path inside another,
+    and an inner node the table does not describe.
 - **The CLI is built in `tinker_core`**, so a domain crate tests its commands end to end without
   the binary (below):
   - a leaf is `Input::augment_args` on a clap command named by the last segment;

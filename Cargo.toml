@@ -44,16 +44,18 @@ unused_dependencies = "deny"
 # The crates of this workspace join this table with their first dependent: cargo warns
 # about an entry nothing uses, and the warning is kept on.
 
-# The command line of the binary. The typed command (D-009) will derive its arguments
-# from each command's input type, so this pin is also the CLI half of that contract.
+# The typed command (D-009) derives arguments and schemas from the same input type.
 clap = { version = "4.6", features = ["derive"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+# Keep JSON key order the same in isolated and workspace builds.
+serde_json = { version = "1", features = ["preserve_order"] }
 
 # The repository's tasks (xtask/, `cargo xtask`): the resolved graph of the dependency rules,
 # the fixture lint's patterns, the JSON of cargo-llvm-cov, the mutant registry and the
 # manifests, and temporary directories for their tests.
 cargo_metadata = "0.23"
 regex = "1"
-serde_json = "1"
 tempfile = "3"
 toml_edit = { version = "0.25", default-features = false, features = ["parse"] }
 

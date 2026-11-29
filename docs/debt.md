@@ -11,8 +11,6 @@ An entry that is no longer true is deleted, not updated.
   file named on its command line whatever its content. The first binary fixture brings an
   exclude list to lefthook.yml and `_typos.toml`, and `.gitattributes` lines for binaries
   (O-7 decides plain git or LFS).
-- **`tinker_core` is a stub.** The binary does not depend on it yet; the typed command, the
-  registry and the context are its first issue.
 - **A mutant rebuilds every dependency.** `cargo xtask mutants` passes the cfg through
   `RUSTFLAGS` in a target directory of its own (as bosun does), so each mutant compiles the
   package's whole dependency graph again: cheap today, minutes once a crate links a C++ encoder,

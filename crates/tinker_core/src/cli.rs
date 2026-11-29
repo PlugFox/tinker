@@ -1,0 +1,334 @@
+//! The command line tree and dispatch shared by the binary and domain tests.
+
+use std::ffi::OsString;
+use std::fmt::Write as _;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::error::ErrorKind;
+use clap::{Arg, ArgMatches, Command, value_parser};
+
+use crate::{Ctx, DynCommand, Error, Exit, Group, Registry};
+
+const FORMAT: &str = "format";
+const ROOT: &str = "root";
+
+#[must_use]
+pub fn command(registry: &Registry) -> Command {
+    let format = Arg::new(FORMAT)
+        .long(FORMAT)
+        .global(true)
+        .value_parser(["text", "json"])
+        .default_value("text")
+        .help("Output format");
+    let mut root = group("tinker", "A Swiss-army knife for code, assets and agents.")
+        .version(env!("CARGO_PKG_VERSION"))
+        .arg(format.clone())
+        .arg(
+            Arg::new(ROOT)
+                .long(ROOT)
+                .global(true)
+                .value_name("DIR")
+                .value_parser(value_parser!(PathBuf))
+                .help("Workspace root (defaults to the current directory)"),
+        );
+    // Mutant (`mutant_cli_format_flag_twice`): add the global format flag twice.
+    if cfg!(mutant = "mutant_cli_format_flag_twice") {
+        root = root.arg(format);
+    }
+    registry.iter().fold(root, |tree, command| {
+        add(tree, command.meta().path, 0, command, registry.groups())
+    })
+}
+
+fn group(name: &'static str, about: &'static str) -> Command {
+    Command::new(name)
+        .about(about)
+        .subcommand_required(true)
+        .arg_required_else_help(true)
+}
+
+fn add(
+    tree: Command,
+    path: &'static [&'static str],
+    depth: usize,
+    command: &dyn DynCommand,
+    groups: &[Group],
+) -> Command {
+    let name = path[depth];
+    if depth + 1 == path.len() {
+        let meta = command.meta();
+        let mut leaf = Command::new(name).about(meta.summary);
+        if !meta.examples.is_empty() {
+            let mut examples = String::from("Examples:");
+            for example in meta.examples {
+                let _ = write!(examples, "\n  tinker {example}");
+            }
+            leaf = leaf.after_help(examples);
+        }
+        return tree.subcommand(command.augment(leaf));
+    }
+
+    if tree.find_subcommand(name).is_some() {
+        tree.mut_subcommand(name, |node| add(node, path, depth + 1, command, groups))
+    } else {
+        let group_path = &path[..=depth];
+        let description = groups
+            .iter()
+            .find(|group| group.path == group_path)
+            .expect("registered paths have group descriptions");
+        let node = group(name, description.about);
+        tree.subcommand(add(node, path, depth + 1, command, groups))
+    }
+}
+
+pub fn run(
+    registry: &Registry,
+    args: impl IntoIterator<Item = impl Into<OsString> + Clone>,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> Exit {
+    let matches = match command(registry).try_get_matches_from(args) {
+        Ok(matches) => matches,
+        Err(error) => {
+            return match error.kind() {
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+                    match write!(stdout, "{error}") {
+                        Ok(()) => Exit::Success,
+                        Err(error) => print_error(&output_error(error), stderr),
+                    }
+                }
+                _ => {
+                    let _ = write!(stderr, "{error}");
+                    Exit::Usage
+                }
+            };
+        }
+    };
+
+    match dispatch(registry, &matches, stdout) {
+        Ok(exit) => exit,
+        Err(error) => print_error(&error, stderr),
+    }
+}
+
+fn dispatch(
+    registry: &Registry,
+    mut matches: &ArgMatches,
+    stdout: &mut dyn Write,
+) -> Result<Exit, Error> {
+    let mut path = Vec::new();
+    while let Some((name, child)) = matches.subcommand() {
+        path.push(name);
+        matches = child;
+    }
+    let root = matches
+        .get_one::<PathBuf>(ROOT)
+        .map_or(Path::new("."), PathBuf::as_path);
+    let ctx = Ctx::new(root, registry.iter().map(DynCommand::meta).collect())?;
+
+    // Mutant (`mutant_cli_first_leaf_runs`): dispatch to the first command in the matched group.
+    let command = if cfg!(mutant = "mutant_cli_first_leaf_runs") {
+        let group = &path[..path.len().saturating_sub(1)];
+        registry.iter().find(|command| {
+            let other = command.meta().path;
+            other.len() == path.len() && other.starts_with(group)
+        })
+    } else {
+        registry.get(&path)
+    }
+    .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
+    let output = command.run_matches(&ctx, matches)?;
+
+    if matches
+        .get_one::<String>(FORMAT)
+        .is_some_and(|format| format == "json")
+    {
+        serde_json::to_writer_pretty(&mut *stdout, &output.json()?).map_err(output_error)?;
+        writeln!(stdout).map_err(output_error)?;
+    } else {
+        output.render(stdout).map_err(output_error)?;
+    }
+    Ok(output.status().into())
+}
+
+fn output_error(error: impl std::fmt::Display) -> Error {
+    Error::Failed(format!("could not write output: {error}"))
+}
+
+fn print_error(error: &Error, stderr: &mut dyn Write) -> Exit {
+    let _ = writeln!(stderr, "{error}");
+    error.exit()
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the binary passes its registry to the CLI entry point"
+)]
+pub fn main(registry: Registry) -> ExitCode {
+    run(
+        &registry,
+        std::env::args_os(),
+        &mut io::stdout().lock(),
+        &mut io::stderr().lock(),
+    )
+    .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use serde_json::json;
+
+    use crate::test_support::{A, B, Output, SVG, TestCommand, TestInput, registry};
+    use crate::{Ctx, Exit, GROUPS, Registry};
+
+    use super::{command, run};
+
+    #[test]
+    fn a_nested_command_line_reaches_its_command_with_its_input() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let mut registry = Registry::new(GROUPS);
+        registry.add(TestCommand::<A>::recording(Arc::clone(&calls)));
+        registry.add(TestCommand::<B>::recording(Arc::clone(&calls)));
+        registry.add(TestCommand::<SVG>::recording(Arc::clone(&calls)));
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let exit = run(
+            &registry,
+            [
+                "tinker", "flutter", "generate", "b", "--size", "3", "in.svg",
+            ],
+            &mut stdout,
+            &mut stderr,
+        );
+        assert_eq!(exit, Exit::Success);
+        assert_eq!(stdout, b"flutter generate b: 3 in.svg\n");
+        assert_eq!(stderr.as_slice(), b"");
+        assert_eq!(*calls.lock().unwrap(), [B]);
+    }
+
+    #[test]
+    fn json_reaches_the_command_as_the_command_line_does() {
+        let registry = registry();
+        let path = &["flutter", "generate", "b"];
+        let command = registry.get(path).unwrap();
+        let ctx = Ctx::new(".", registry.iter().map(crate::DynCommand::meta).collect()).unwrap();
+        let matches = command
+            .augment(clap::Command::new("b"))
+            .try_get_matches_from(["b", "--size", "3", "in.svg"])
+            .unwrap();
+        let from_args = command.run_matches(&ctx, &matches).unwrap().json().unwrap();
+        let from_json = command
+            .run_json(&ctx, json!({"size": 3, "input": "in.svg"}))
+            .unwrap()
+            .json()
+            .unwrap();
+        assert_eq!(from_args, from_json);
+        assert_eq!(
+            from_json,
+            json!({"path": path, "size": 3, "input": "in.svg"})
+        );
+    }
+
+    #[test]
+    fn the_exit_code_follows_the_outcome() {
+        let registry = registry();
+        for (args, expected_exit, stdout_text, stderr_text) in [
+            (&["in.svg"][..], 0, "flutter generate b", ""),
+            (&["in.svg", "--findings"], 1, "flutter generate b", ""),
+            (&["--unknown"], 2, "", "unexpected argument"),
+            (&["in.svg", "--fail"], 4, "", "command failed"),
+            (&["--help"], 0, "Usage:", ""),
+        ] {
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            let args = ["tinker", "flutter", "generate", "b"]
+                .into_iter()
+                .chain(args.iter().copied());
+            let exit = run(&registry, args, &mut stdout, &mut stderr);
+            assert_eq!(exit as u8, expected_exit);
+            assert_text(&stdout, stdout_text);
+            assert_text(&stderr, stderr_text);
+        }
+
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        assert_eq!(
+            run(&registry, ["tinker", "--version"], &mut stdout, &mut stderr),
+            Exit::Success
+        );
+        assert_text(&stdout, "tinker ");
+        assert_eq!(stderr.as_slice(), b"");
+    }
+
+    fn assert_text(stream: &[u8], expected: &str) {
+        if expected.is_empty() {
+            assert_eq!(stream, b"");
+        } else {
+            let text = std::str::from_utf8(stream).unwrap();
+            assert!(
+                text.contains(expected),
+                "{text:?} does not contain {expected:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn json_output_is_the_output_serialized() {
+        let registry = registry();
+        let input = TestInput {
+            size: 3,
+            input: "in.svg".into(),
+            ..TestInput::default()
+        };
+        let output = Output {
+            path: &["flutter", "generate", "b"],
+            input,
+        };
+        let expected = serde_json::to_string_pretty(&output).unwrap() + "\n";
+        for args in [
+            [
+                "tinker", "--format", "json", "flutter", "generate", "b", "--size", "3", "in.svg",
+            ],
+            [
+                "tinker", "flutter", "generate", "b", "--size", "3", "in.svg", "--format", "json",
+            ],
+        ] {
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            assert_eq!(
+                run(&registry, args, &mut stdout, &mut stderr),
+                Exit::Success
+            );
+            assert_eq!(stdout, expected.as_bytes());
+            assert_eq!(stderr.as_slice(), b"");
+        }
+    }
+
+    #[test]
+    fn group_help_uses_the_descriptions_from_the_group_table() {
+        let registry = registry();
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let exit = run(
+            &registry,
+            ["tinker", "flutter", "generate", "--help"],
+            &mut stdout,
+            &mut stderr,
+        );
+        assert_eq!(exit, Exit::Success);
+        assert_text(&stdout, "Dart code generated from assets");
+        assert_eq!(stderr.as_slice(), b"");
+
+        let tree = command(&registry);
+        assert!(
+            tree.find_subcommand("flutter")
+                .unwrap()
+                .is_subcommand_required_set()
+        );
+    }
+}

@@ -1,0 +1,49 @@
+# #11: the typed command, its registry and the CLI.
+
+[[mutant]]
+name = "mutant_core_segment_unchecked"
+breaks = "every path segment is valid"
+package = "tinker_core"
+test = "path::tests::a_segment_outside_the_alphabet_is_refused"
+
+[[mutant]]
+name = "mutant_core_duplicate_path_accepted"
+breaks = "the registry keeps the second command at the same path"
+package = "tinker_core"
+test = "registry::tests::a_second_command_with_the_same_path_is_refused"
+
+[[mutant]]
+name = "mutant_core_prefix_path_accepted"
+breaks = "a command path can also be a group"
+package = "tinker_core"
+test = "registry::tests::a_command_path_inside_another_is_refused"
+
+[[mutant]]
+name = "mutant_core_group_unchecked"
+breaks = "an inner node needs no description"
+package = "tinker_core"
+test = "registry::tests::an_inner_node_without_a_description_is_refused"
+
+[[mutant]]
+name = "mutant_cli_first_leaf_runs"
+breaks = "the first command of the matched group runs instead of the named command"
+package = "tinker_core"
+test = "cli::tests::a_nested_command_line_reaches_its_command_with_its_input"
+
+[[mutant]]
+name = "mutant_core_json_value_ignored"
+breaks = "JSON execution uses defaults instead of the supplied input"
+package = "tinker_core"
+test = "cli::tests::json_reaches_the_command_as_the_command_line_does"
+
+[[mutant]]
+name = "mutant_cli_findings_exit_zero"
+breaks = "a findings status returns a successful exit code"
+package = "tinker_core"
+test = "cli::tests::the_exit_code_follows_the_outcome"
+
+[[mutant]]
+name = "mutant_cli_format_flag_twice"
+breaks = "the CLI defines the global format flag twice"
+package = "tinker"
+test = "the_registry_of_the_binary_is_valid"

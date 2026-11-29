@@ -17,7 +17,8 @@ How a project may be used:
 | Project | Licence | Use | For |
 |---|---|---|---|
 | clap | MIT OR Apache-2.0 | depend | the CLI, derived from each command's input |
-| serde, schemars | MIT OR Apache-2.0 / MIT | depend | outputs as JSON, schemas for MCP |
+| serde, serde_json | MIT OR Apache-2.0 | depend | command input and output as JSON |
+| schemars | MIT | depend | command input and output schemas |
 | rayon | MIT OR Apache-2.0 | depend | the CPU pool |
 | tokio | MIT | depend | I/O: VM Service, adb, MCP, processes |
 | ignore | Unlicense OR MIT | depend | the parallel, gitignore-aware walk |
