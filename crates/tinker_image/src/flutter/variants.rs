@@ -140,7 +140,7 @@ pub(super) fn check(
     } else {
         (*first_scale, first_path.as_path())
     };
-    let Some(reference_size) = dimensions(ctx, reference, diagnostics) else {
+    let Some(reference_size) = dimensions(ctx, reference, diagnostics)? else {
         return Ok(());
     };
     for (density, path) in variants {
@@ -148,7 +148,7 @@ pub(super) fn check(
         if path == reference {
             continue;
         }
-        let Some(size) = dimensions(ctx, path, diagnostics) else {
+        let Some(size) = dimensions(ctx, path, diagnostics)? else {
             continue;
         };
         let expected =
@@ -177,9 +177,14 @@ pub(super) fn check(
     Ok(())
 }
 
-fn dimensions(ctx: &Ctx, path: &Path, diagnostics: &mut Vec<Diagnostic>) -> Option<(u32, u32)> {
-    match raster::read_bytes(ctx, path).and_then(|bytes| raster::decode(&bytes)) {
-        Ok(raster) => Some(raster.dimensions()),
+fn dimensions(
+    ctx: &Ctx,
+    path: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<Option<(u32, u32)>, Error> {
+    match raster::inspect(ctx, path, |_, raster| raster.dimensions()) {
+        Ok(size) => Ok(Some(size)),
+        Err(Error::Cancelled) => Err(Error::Cancelled),
         Err(error) => {
             diagnostics.push(finding(
                 &ctx.relative(path),
@@ -187,7 +192,7 @@ fn dimensions(ctx: &Ctx, path: &Path, diagnostics: &mut Vec<Diagnostic>) -> Opti
                 "flutter/variant-decode",
                 error.to_string(),
             ));
-            None
+            Ok(None)
         }
     }
 }

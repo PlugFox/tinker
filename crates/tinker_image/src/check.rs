@@ -79,10 +79,30 @@ impl Command for ImageCheck {
         for path in rasters {
             ctx.execution().check()?;
             let name = ctx.relative(path);
-            let result = raster::read_bytes(ctx, path)
-                .and_then(|bytes| Ok((bytes.len() as u64, raster::decode(&bytes)?)));
-            let (byte_count, raster) = match result {
-                Ok(decoded) => decoded,
+            let kinds = icons.get(path);
+            let validate_store = matches_glob(&stores, &name)
+                || kinds.is_some_and(|kinds| kinds.contains(&Icon::AppStore));
+            let validate_adaptive = matches_glob(&adaptive, &name)
+                || kinds.is_some_and(|kinds| kinds.contains(&Icon::Adaptive));
+            let result = raster::inspect(ctx, path, |byte_count, raster| {
+                let mut findings = Vec::new();
+                for (matcher, budget) in &budgets {
+                    if matcher.is_match(&name) {
+                        findings.extend(budget.check(&name, byte_count, raster.dimensions()));
+                    }
+                }
+                check_format(&name, &raster, &mut findings);
+                if validate_store {
+                    findings.extend(store::app_store(&name, &raster));
+                }
+                if validate_adaptive {
+                    findings.extend(store::adaptive_raster(&name, &raster));
+                }
+                (findings, raster.signature())
+            });
+            let (findings, signature) = match result {
+                Ok(measured) => measured,
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(error) => {
                     diagnostics.push(finding(
                         &name,
@@ -93,24 +113,7 @@ impl Command for ImageCheck {
                     continue;
                 }
             };
-            for (matcher, budget) in &budgets {
-                if matcher.is_match(&name) {
-                    diagnostics.extend(budget.check(&name, byte_count, raster.dimensions()));
-                }
-            }
-            check_format(&name, &raster, &mut diagnostics);
-            let kinds = icons.get(path);
-            if matches_glob(&stores, &name)
-                || kinds.is_some_and(|kinds| kinds.contains(&Icon::AppStore))
-            {
-                diagnostics.extend(store::app_store(&name, &raster));
-            }
-            if matches_glob(&adaptive, &name)
-                || kinds.is_some_and(|kinds| kinds.contains(&Icon::Adaptive))
-            {
-                diagnostics.extend(store::adaptive_raster(&name, &raster));
-            }
-            let signature = raster.signature();
+            diagnostics.extend(findings);
             // Mutant (`mutant_image_duplicates_ignored`): never compare perceptual signatures.
             if !cfg!(mutant = "mutant_image_duplicates_ignored")
                 && let Some((first, distance)) = previous

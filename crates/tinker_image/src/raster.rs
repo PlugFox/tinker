@@ -52,14 +52,43 @@ pub(crate) fn read_bytes(ctx: &Ctx, path: &Path) -> Result<Vec<u8>, Error> {
     Ok(bytes)
 }
 
-pub(crate) fn decode(bytes: &[u8]) -> Result<Raster, Error> {
+pub(crate) fn working_bytes(bytes: &[u8], bytes_per_pixel: u64) -> Result<u64, Error> {
     let format = image::guess_format(bytes).map_err(decode_error)?;
+    let reader = reader(bytes, format);
+    let (width, height) = reader.into_dimensions().map_err(decode_error)?;
+    Ok(u64::from(width)
+        .saturating_mul(u64::from(height))
+        .saturating_mul(bytes_per_pixel)
+        .saturating_add(bytes.len() as u64)
+        .saturating_add(1024 * 1024))
+}
+
+pub(crate) fn inspect<T: Send>(
+    ctx: &Ctx,
+    path: &Path,
+    measure: impl FnOnce(u64, Raster) -> T + Send,
+) -> Result<T, Error> {
+    let bytes = read_bytes(ctx, path)?;
+    // An RGBA16 buffer plus working space for resizing and metadata.
+    let memory = working_bytes(&bytes, 16)?;
+    ctx.cpu(memory, || {
+        decode(&bytes).map(|raster| measure(bytes.len() as u64, raster))
+    })?
+}
+
+fn reader(bytes: &[u8], format: ImageFormat) -> ImageReader<Cursor<&[u8]>> {
     let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_SIDE);
     limits.max_image_height = Some(MAX_SIDE);
     limits.max_alloc = Some(MAX_ALLOC);
     reader.limits(limits);
+    reader
+}
+
+pub(crate) fn decode(bytes: &[u8]) -> Result<Raster, Error> {
+    let format = image::guess_format(bytes).map_err(decode_error)?;
+    let reader = reader(bytes, format);
     let mut decoder = reader.into_decoder().map_err(decode_error)?;
     let (width, height) = decoder.dimensions();
     if width == 0 || height == 0 || u64::from(width) * u64::from(height) > MAX_PIXELS {
