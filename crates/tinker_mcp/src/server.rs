@@ -186,7 +186,8 @@ fn execute(
     let command = registry
         .get(path)
         .ok_or_else(|| Error::Failed(format!("command {} disappeared", path.join(" "))))?;
-    let output = command.run_json(context, Value::Object(args))?;
+    let invocation = context.clone().with_preview(!apply);
+    let output = command.run_json(&invocation, Value::Object(args))?;
     context.execution().check()?;
     let value = output.json()?;
     let value = if wrapped {
@@ -209,7 +210,8 @@ fn execute(
                 String::from_utf8_lossy(&diff).into_owned(),
             ));
         }
-        if apply {
+        // Mutant (`mutant_fix_mcp_applies_preview`): apply even when the command requires a preview.
+        if apply && (cfg!(mutant = "mutant_fix_mcp_applies_preview") || !output.force_preview()) {
             let applied = changes::apply(proposed, context)?;
             result.content.extend(
                 applied

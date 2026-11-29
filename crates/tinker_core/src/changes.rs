@@ -16,7 +16,7 @@ use crate::{Access, Ctx, Error};
 #[serde(transparent)]
 pub struct Changes(pub Vec<Change>);
 
-#[derive(Debug, JsonSchema, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Change {
     Create {
@@ -35,6 +35,18 @@ pub enum Change {
         #[schemars(with = "Content<'_>")]
         bytes: Vec<u8>,
     },
+    /// A replacement computed from particular original contents.
+    ReplaceIfUnchanged {
+        #[serde(serialize_with = "serialize_path")]
+        #[schemars(with = "String")]
+        path: PathBuf,
+        #[serde(skip)]
+        #[schemars(skip)]
+        expected: std::sync::Arc<[u8]>,
+        #[serde(serialize_with = "serialize_bytes")]
+        #[schemars(with = "Content<'_>")]
+        bytes: Vec<u8>,
+    },
     Edit {
         #[serde(serialize_with = "serialize_path")]
         #[schemars(with = "String")]
@@ -43,7 +55,7 @@ pub enum Change {
     },
 }
 
-#[derive(Debug, JsonSchema, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, JsonSchema, Serialize)]
 pub struct TextEdit {
     pub start: usize,
     pub end: usize,
@@ -63,11 +75,12 @@ enum Content<'a> {
 }
 
 impl Change {
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         match self {
-            Self::Create { path, .. } | Self::Replace { path, .. } | Self::Edit { path, .. } => {
-                path
-            }
+            Self::Create { path, .. }
+            | Self::Replace { path, .. }
+            | Self::ReplaceIfUnchanged { path, .. }
+            | Self::Edit { path, .. } => path,
         }
     }
 }
@@ -102,13 +115,17 @@ impl Changes {
                         .map_err(|error| failure(&change.target, "write preview", &error))?;
                 }
             } else {
-                let action = if change.previous.is_some() {
-                    "replace"
+                let result = if let Some(previous) = change.previous {
+                    writeln!(
+                        out,
+                        "replace {path} ({} -> {} bytes)",
+                        previous.len(),
+                        change.bytes.len()
+                    )
                 } else {
-                    "create"
+                    writeln!(out, "create {path} ({} bytes)", change.bytes.len())
                 };
-                writeln!(out, "{action} {path} ({} bytes)", change.bytes.len())
-                    .map_err(|error| failure(&change.target, "write preview", &error))?;
+                result.map_err(|error| failure(&change.target, "write preview", &error))?;
             }
         }
         Ok(())
@@ -178,7 +195,7 @@ fn prepare_change(change: &Change, ctx: &Ctx) -> Result<Prepared, Error> {
             }
             (None, None, bytes.clone())
         }
-        Change::Replace { .. } | Change::Edit { .. } => {
+        Change::Replace { .. } | Change::ReplaceIfUnchanged { .. } | Change::Edit { .. } => {
             let metadata = fs::metadata(&target)
                 .map_err(|error| refused(source, format!("expected an existing file: {error}")))?;
             if !metadata.is_file() {
@@ -188,6 +205,15 @@ fn prepare_change(change: &Change, ctx: &Ctx) -> Result<Prepared, Error> {
                 fs::read(&target).map_err(|error| failure(source, "read file", &error))?;
             let bytes = match change {
                 Change::Replace { bytes, .. } => bytes.clone(),
+                Change::ReplaceIfUnchanged {
+                    expected, bytes, ..
+                } => {
+                    // Mutant (`mutant_fix_stale_plan_applied`): overwrite a newer file.
+                    if !cfg!(mutant = "mutant_fix_stale_plan_applied") && previous != **expected {
+                        return Err(refused(source, "file changed since planning the fix"));
+                    }
+                    bytes.clone()
+                }
                 Change::Edit { edits, .. } => edited(source, &previous, edits)?.into_bytes(),
                 Change::Create { .. } => unreachable!(),
             };
@@ -203,7 +229,7 @@ fn prepare_change(change: &Change, ctx: &Ctx) -> Result<Prepared, Error> {
     })
 }
 
-fn edited(path: &Path, previous: &[u8], edits: &[TextEdit]) -> Result<String, Error> {
+pub(crate) fn edited(path: &Path, previous: &[u8], edits: &[TextEdit]) -> Result<String, Error> {
     let mut text = std::str::from_utf8(previous)
         .map_err(|error| refused(path, format!("text edits require UTF-8: {error}")))?
         .to_owned();
@@ -222,10 +248,7 @@ fn edited(path: &Path, previous: &[u8], edits: &[TextEdit]) -> Result<String, Er
     }
     // Mutant (`mutant_changes_overlap_unchecked`): apply overlapping edits.
     if !cfg!(mutant = "mutant_changes_overlap_unchecked")
-        && edits.windows(2).any(|pair| {
-            pair[0].end > pair[1].start
-                || (pair[0].start == pair[1].start && pair[0].end == pair[1].end)
-        })
+        && edits.windows(2).any(|pair| edits_overlap(pair[0], pair[1]))
     {
         return Err(refused(path, "text edits overlap"));
     }
@@ -233,6 +256,15 @@ fn edited(path: &Path, previous: &[u8], edits: &[TextEdit]) -> Result<String, Er
         text.replace_range(edit.start..edit.end, &edit.text);
     }
     Ok(text)
+}
+
+pub(crate) fn edits_overlap(left: &TextEdit, right: &TextEdit) -> bool {
+    let (first, second) = if (left.start, left.end) <= (right.start, right.end) {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    first.end > second.start || (first.start, first.end) == (second.start, second.end)
 }
 
 fn write_files(prepared: Vec<Prepared>, ctx: &Ctx, applied: &mut Applied) -> Result<(), Error> {
@@ -293,7 +325,7 @@ fn confirm_target(change: &Prepared, ctx: &Ctx) -> Result<(), Error> {
     Ok(())
 }
 
-fn text(bytes: &[u8]) -> Option<&str> {
+pub(crate) fn text(bytes: &[u8]) -> Option<&str> {
     std::str::from_utf8(bytes)
         .ok()
         .filter(|text| !text.contains('\0'))

@@ -6,7 +6,7 @@ use std::io::{self, Write};
 use schemars::JsonSchema;
 use serde::{Serialize, Serializer};
 
-use crate::{Changes, Render, Status};
+use crate::{Fix, Render, Status};
 
 mod formats;
 
@@ -16,7 +16,7 @@ pub struct Diagnostic {
     pub severity: Severity,
     pub code: String,
     pub message: String,
-    pub fix: Option<Changes>,
+    pub fix: Option<Fix>,
     pub provenance: Option<String>,
 }
 
@@ -87,7 +87,7 @@ struct ReportWire<'a> {
 }
 
 impl Diagnostic {
-    fn sort_key(&self) -> (&str, Option<Position>, &str) {
+    pub(crate) fn sort_key(&self) -> (&str, Option<Position>, &str) {
         let (path, start) = match &self.location {
             Location::File { path, span } => (path, span.map(|span| span.start)),
             Location::Pointer { path, .. } | Location::Node { path, .. } => (path, None),
@@ -227,7 +227,7 @@ mod tests {
     use serde_json::{json, to_value};
 
     use super::{Diagnostic, Location, Position, Render, Report, Severity, Span, Status};
-    use crate::{Change, Changes};
+    use crate::{Applicability, Change, Changes, Fix};
 
     fn file(path: &str, start: Option<(usize, usize)>) -> Location {
         Location::File {
@@ -345,10 +345,13 @@ mod tests {
             "svg/filter",
             "unsupported filter",
         );
-        spanned.fix = Some(Changes(vec![Change::Replace {
-            path: PathBuf::from("a.svg"),
-            bytes: b"<svg/>".to_vec(),
-        }]));
+        spanned.fix = Some(Fix {
+            applicability: Applicability::Safe,
+            changes: Changes(vec![Change::Replace {
+                path: PathBuf::from("a.svg"),
+                bytes: b"<svg/>".to_vec(),
+            }]),
+        });
         spanned.provenance = Some("A synthetic renderer regression".into());
         let report = Report {
             diagnostics: vec![
@@ -393,7 +396,8 @@ mod tests {
                         "location": {"kind": "file", "path": "a.svg",
                                      "span": {"start": {"line": 2, "column": 3}, "end": {"line": 2, "column": 4}}},
                         "severity": "error", "code": "svg/filter", "message": "unsupported filter",
-                        "fix": [{"kind": "replace", "path": "a.svg", "bytes": "<svg/>"}],
+                        "fix": {"applicability": "safe",
+                                "changes": [{"kind": "replace", "path": "a.svg", "bytes": "<svg/>"}]},
                         "provenance": "A synthetic renderer regression"
                     },
                     {

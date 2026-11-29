@@ -24,19 +24,22 @@ exit: 1
       "severity": "error",
       "code": "replace-number-call",
       "message": "Use new_name for 3.",
-      "fix": [
-        {
-          "kind": "edit",
-          "path": "src/matched.rs",
-          "edits": [
-            {
-              "start": 28,
-              "end": 39,
-              "text": "new_name(3)"
-            }
-          ]
-        }
-      ],
+      "fix": {
+        "applicability": "unsafe",
+        "changes": [
+          {
+            "kind": "edit",
+            "path": "src/matched.rs",
+            "edits": [
+              {
+                "start": 28,
+                "end": 39,
+                "text": "new_name(3)"
+              }
+            ]
+          }
+        ]
+      },
       "provenance": "Synthetic fixture for a number-only replacement."
     }
   ],

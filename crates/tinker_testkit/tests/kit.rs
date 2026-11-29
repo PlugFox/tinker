@@ -10,7 +10,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tinker_core::{Command, Ctx, Effect, Error, Exit, Meta, Registry, Render};
-use tinker_testkit::{FileContent, cli, contract, json, slow, snapshot_name};
+use tinker_testkit::{
+    FileContent, assert_fix_idempotent, cli, contract, json, slow, snapshot_name,
+};
 
 fn fixture(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -62,6 +64,11 @@ impl Command for WritesFiles {
         write("out.txt", b"created\n")?;
         write("in.txt", b"changed\n")?;
         write("binary.dat", b"\x00\xff")?;
+        if ctx.root().join("repeat.txt").is_file() {
+            let mut content = ctx.read(Path::new("repeat.txt"))?;
+            content.push(b'x');
+            write("repeat.txt", &content)?;
+        }
         Ok(Text("wrote fixture files".into()))
     }
 }
@@ -107,6 +114,15 @@ fn register(registry: &mut Registry) {
     registry.add(WritesFiles);
     registry.add(PrintsRoot);
     registry.add(ReadsInput);
+}
+
+#[test]
+#[should_panic(expected = "the fix changed files when applied twice")]
+fn a_fix_fixture_must_be_idempotent() {
+    let case = tempfile::tempdir().unwrap();
+    fs::write(case.path().join("cmd"), "svg fixture-write\n").unwrap();
+    fs::write(case.path().join("repeat.txt"), "original").unwrap();
+    assert_fix_idempotent(register, case.path());
 }
 
 #[test]

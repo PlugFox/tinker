@@ -1,0 +1,55 @@
+# #25: aggregate fix selection, rounds, previews and write safety.
+
+[[mutant]]
+name = "mutant_fix_conflicts_not_deferred"
+breaks = "overlapping fixes enter the same round"
+package = "tinker_core"
+test = "fixes::tests::overlapping_fixes_wait_while_disjoint_edits_share_the_round"
+
+[[mutant]]
+name = "mutant_fix_single_round"
+breaks = "only the first round applies fixes"
+package = "tinker_core"
+test = "fixes::tests::overlapping_fixes_wait_while_disjoint_edits_share_the_round"
+
+[[mutant]]
+name = "mutant_fix_unsafe_selected_by_default"
+breaks = "safe fix selection includes unsafe rules"
+package = "tinker_core"
+test = "fixes::tests::safe_fixes_never_select_unsafe_rules_without_a_name"
+
+[[mutant]]
+name = "mutant_fix_diff_applies"
+breaks = "CLI diff requests apply their changes"
+package = "tinker_core"
+test = "fixes::tests::diff_previews_the_converged_fixes_and_keeps_the_original_report"
+
+[[mutant]]
+name = "mutant_fix_cycle_unchecked"
+breaks = "recurring file contents are detected only by the round limit"
+package = "tinker_core"
+test = "fixes::tests::cycles_and_the_round_cap_refuse_the_whole_plan"
+
+[[mutant]]
+name = "mutant_fix_stale_plan_applied"
+breaks = "applying a fix overwrites a file changed since planning"
+package = "tinker_core"
+test = "fixes::tests::a_file_changed_since_planning_is_not_overwritten"
+
+[[mutant]]
+name = "mutant_fix_binary_sizes_lost"
+breaks = "applying a binary replacement emits no sizes"
+package = "tinker_core"
+test = "fixes::tests::binary_replacements_show_both_sizes_in_previews_and_on_apply"
+
+[[mutant]]
+name = "mutant_fix_mcp_applies_preview"
+breaks = "MCP apply overrides a required preview"
+package = "tinker_mcp"
+test = "writes_require_explicit_apply_within_the_workspace"
+
+[[mutant]]
+name = "mutant_fix_idempotency_unchecked"
+breaks = "the fixture helper ignores changes from applying a fix twice"
+package = "tinker_testkit"
+test = "a_fix_fixture_must_be_idempotent"

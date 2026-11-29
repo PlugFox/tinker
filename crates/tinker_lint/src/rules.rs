@@ -10,18 +10,10 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use tinker_core::{Command, Ctx, Effect, Error, Meta, Render};
+use tinker_core::{Applicability, Command, Ctx, Effect, Error, Meta, Render};
 use tinker_syntax::SupportLang;
 
 use crate::{DIALECTS, LintConfig, read_text};
-
-#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Applicability {
-    Safe,
-    #[default]
-    Unsafe,
-}
 
 pub(crate) struct Rule {
     pub(crate) source: PathBuf,

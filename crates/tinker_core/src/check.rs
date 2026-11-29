@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::io::{self, Write};
-use std::path::{Component, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use clap::Args;
 use schemars::JsonSchema;
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baseline::{Filter, Options, Selection};
 use crate::ctx::within_root;
+use crate::fixes::{self, BinaryFix, FixOptions};
 use crate::imports::Imports;
 use crate::report::{Diagnostic, Location, Report, Severity};
 use crate::{
@@ -37,6 +38,9 @@ pub(crate) struct CheckInput {
     #[command(flatten)]
     #[serde(flatten)]
     baseline: Options,
+    #[command(flatten)]
+    #[serde(flatten)]
+    fixes: FixOptions,
 }
 
 pub trait Check: Command<Output = Report> {
@@ -62,16 +66,32 @@ impl fmt::Debug for dyn DynCheck {
 pub(crate) struct CheckAll;
 
 #[derive(Debug, JsonSchema, Serialize)]
-#[serde(transparent)]
 pub(crate) struct CheckOutput {
+    #[serde(flatten)]
     report: Report,
-    #[serde(skip)]
+    #[serde(skip_serializing_if = "Option::is_none")]
     changes: Option<Changes>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    binary_fixes: Vec<BinaryFix>,
+    #[serde(skip)]
+    diff: bool,
+    #[serde(skip)]
+    preview: bool,
 }
 
 impl Render for CheckOutput {
     fn render(&self, out: &mut dyn Write) -> io::Result<()> {
-        self.report.render(out)
+        self.report.render(out)?;
+        if !self.preview {
+            for binary in &self.binary_fixes {
+                writeln!(
+                    out,
+                    "{}: {} -> {} bytes",
+                    binary.path, binary.before, binary.after
+                )?;
+            }
+        }
+        Ok(())
     }
 
     fn status(&self) -> Status {
@@ -84,6 +104,11 @@ impl Render for CheckOutput {
 
     fn changes(&self) -> Option<&Changes> {
         self.changes.as_ref()
+    }
+
+    fn force_preview(&self) -> bool {
+        // Mutant (`mutant_fix_diff_applies`): a diff authorizes writes.
+        self.diff && !cfg!(mutant = "mutant_fix_diff_applies")
     }
 }
 
@@ -103,37 +128,8 @@ impl Command for CheckAll {
     };
 
     fn run(&self, ctx: &Ctx, input: CheckInput) -> Result<CheckOutput, Error> {
-        let mut scope = Scope {
-            paths: input
-                .scope
-                .paths
-                .into_iter()
-                .map(|path| workspace_path(ctx, path))
-                .collect::<Result<_, _>>()?,
-        };
-        let explicit = Selection {
-            paths: &scope.paths,
-            exact: false,
-        };
-        let changed = input
-            .baseline
-            .changed_from
-            .as_deref()
-            .map(|reference| {
-                let mut paths = changed::paths(ctx, reference)?;
-                if !cfg!(mutant = "mutant_check_ignores_changed_selection") {
-                    paths.retain(|path| explicit.includes(path));
-                }
-                Ok::<_, Error>(paths)
-            })
-            .transpose()?;
-        if let Some(changed) = &changed {
-            scope.paths = changed
-                .iter()
-                .filter(|path| ctx.root().join(path).exists())
-                .cloned()
-                .collect();
-        }
+        let (scope, changed) =
+            select_scope(ctx, input.scope, input.baseline.changed_from.as_deref())?;
         let selection = changed.as_deref().map_or(
             Selection {
                 paths: &scope.paths,
@@ -141,30 +137,121 @@ impl Command for CheckAll {
             },
             |paths| Selection { paths, exact: true },
         );
-        let diagnostics = input
+        let imported: Vec<_> = input
             .imports
             .read(ctx)?
             .into_iter()
             .filter(|diagnostic| {
-                let path = std::path::Path::new(diagnostic.location.path());
-                path == std::path::Path::new(".") || selection.includes(path)
+                let path = Path::new(diagnostic.location.path());
+                path == Path::new(".") || selection.includes(path)
             })
             .collect();
         let filter = Filter::new(ctx, selection, &input.baseline)?;
-        let mut report = Report { diagnostics };
-        if changed.is_none() || !scope.paths.is_empty() {
-            collect(ctx, &scope, &mut report)?;
+        let preview = input.fixes.diff || ctx.previews_changes();
+        let snapshot = input
+            .fixes
+            .active()
+            .then(|| ctx.clone().with_read_snapshot());
+        let workspace = snapshot.as_ref().unwrap_or(ctx);
+        let mut native = Report::default();
+        let run_checkers = changed.is_none() || !scope.paths.is_empty();
+        if run_checkers {
+            collect(workspace, &scope, &mut native, true)?;
         }
-        let baseline = filter.apply(&mut report)?;
-        report.sort();
+        let mut plan = if input.fixes.active() {
+            fixes::plan(
+                workspace,
+                &native,
+                &input.fixes,
+                |context, report| filter.fix_selection(context, &imported, report),
+                |context| {
+                    let mut rechecked = Report::default();
+                    collect(context, &scope, &mut rechecked, false)?;
+                    if let Some(failure) = rechecked
+                        .diagnostics
+                        .iter()
+                        .find(|item| item.code == "check/checker-failed")
+                    {
+                        return Err(Error::Failed(failure.message.clone()));
+                    }
+                    Ok(rechecked)
+                },
+            )?
+        } else {
+            fixes::Plan {
+                report: None,
+                changes: Changes::default(),
+                binaries: Vec::new(),
+            }
+        };
+        let mut final_workspace = None;
+        let mut baseline_change = None;
+        let mut update = input.baseline.update_baseline;
+        if let Some((rechecked, overlay)) = plan.report {
+            let result_workspace = workspace.clone().with_overlay(overlay);
+            if preview {
+                if update {
+                    baseline_change = filter.propose_at(
+                        &result_workspace,
+                        imported.iter().chain(&rechecked.diagnostics),
+                    )?;
+                    update = false;
+                }
+            } else {
+                native = rechecked;
+                final_workspace = Some(result_workspace);
+            }
+        }
+        native.diagnostics.splice(..0, imported);
+        let baseline = filter.apply_at(
+            final_workspace.as_ref().unwrap_or(workspace),
+            &mut native,
+            update,
+        )?;
+        plan.changes.0.extend(baseline_change.or(baseline));
+        native.sort();
         Ok(CheckOutput {
-            report,
-            changes: baseline.map(|change| Changes(vec![change])),
+            report: native,
+            changes: (!plan.changes.0.is_empty()).then_some(plan.changes),
+            binary_fixes: plan.binaries,
+            diff: input.fixes.diff,
+            preview,
         })
     }
 }
 
-fn collect(ctx: &Ctx, scope: &Scope, report: &mut Report) -> Result<(), Error> {
+fn select_scope(
+    ctx: &Ctx,
+    input: Scope,
+    reference: Option<&str>,
+) -> Result<(Scope, Option<Vec<PathBuf>>), Error> {
+    let mut scope = Scope {
+        paths: input
+            .paths
+            .into_iter()
+            .map(|path| workspace_path(ctx, path))
+            .collect::<Result<_, _>>()?,
+    };
+    let Some(reference) = reference else {
+        return Ok((scope, None));
+    };
+    let mut paths = changed::paths(ctx, reference)?;
+    let explicit = Selection {
+        paths: &scope.paths,
+        exact: false,
+    };
+    if !cfg!(mutant = "mutant_check_ignores_changed_selection") {
+        paths.retain(|path| explicit.includes(path));
+    }
+    scope.paths = paths
+        .iter()
+        .filter(|path| ctx.root().join(path).is_file())
+        .cloned()
+        .collect();
+    Ok((scope, Some(paths)))
+}
+
+fn collect(ctx: &Ctx, scope: &Scope, report: &mut Report, progress: bool) -> Result<(), Error> {
     let checkers = ctx.checkers();
     // Mutant (`mutant_check_skips_the_last_checker`): leave the last checker out.
     let count = checkers.len().saturating_sub(usize::from(cfg!(
@@ -194,11 +281,13 @@ fn collect(ctx: &Ctx, scope: &Scope, report: &mut Report) -> Result<(), Error> {
                 });
             }
         }
-        ctx.execution().report(Progress {
-            completed: (index + 1) as u64,
-            total: Some(count as u64),
-            message: &name,
-        });
+        if progress {
+            ctx.execution().report(Progress {
+                completed: (index + 1) as u64,
+                total: Some(count as u64),
+                message: &name,
+            });
+        }
     }
     ctx.execution().check()?;
     Ok(())

@@ -1,7 +1,6 @@
 //! Stable report identities for SARIF and baselines.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use crate::{Access, Ctx, Diagnostic, Location, Position, Span};
@@ -41,7 +40,7 @@ impl<'a> Fingerprints<'a> {
                 if !resolved.is_file() {
                     return None;
                 }
-                fs::read_to_string(resolved).ok()
+                String::from_utf8(self.ctx.read(&resolved).ok()?).ok()
             });
             source.as_deref().and_then(|source| snippet(source, span))
         });

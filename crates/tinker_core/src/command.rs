@@ -89,6 +89,11 @@ pub trait Render {
         None
     }
 
+    /// Require a preview even if the frontend would otherwise apply the proposed changes.
+    fn force_preview(&self) -> bool {
+        false
+    }
+
     fn report(&self) -> Option<&Report> {
         None
     }
@@ -274,6 +279,10 @@ pub trait DynOutput: Send {
         None
     }
 
+    fn force_preview(&self) -> bool {
+        false
+    }
+
     fn report(&self) -> Option<&Report> {
         None
     }
@@ -297,6 +306,10 @@ impl<T: Serialize + Render + Send> DynOutput for Output<T> {
 
     fn changes(&self) -> Option<&Changes> {
         self.0.changes()
+    }
+
+    fn force_preview(&self) -> bool {
+        self.0.force_preview()
     }
 
     fn report(&self) -> Option<&Report> {

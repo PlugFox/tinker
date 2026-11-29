@@ -252,12 +252,15 @@ fn dispatch(
     }
     .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
     let (cache, artifacts) = frontend_storage(matches);
+    // Mutant (`mutant_cli_dry_run_applies`): apply the changes during a dry run.
+    let dry_run = matches.get_flag(DRY_RUN) && !cfg!(mutant = "mutant_cli_dry_run_applies");
     let ctx = context(
         workspace_root(matches),
         config_file(matches),
         command.loads_config(),
     )?
-    .with_storage(cache, artifacts)?;
+    .with_storage(cache, artifacts)?
+    .with_preview(dry_run);
     ctx.execution().check()?;
     let output = command.run_matches(&ctx, matches)?;
     ctx.execution().check()?;
@@ -273,14 +276,9 @@ fn dispatch(
     } else {
         None
     };
-    let sarif = report
-        .filter(|_| format == Some("sarif"))
-        .map(|report| report.sarif(&ctx));
     let text = matches!(format, None | Some("text"));
-    // Mutant (`mutant_cli_dry_run_applies`): apply the changes during a dry run.
-    let dry_run = matches.get_flag(DRY_RUN) && !cfg!(mutant = "mutant_cli_dry_run_applies");
     let applied = match output.changes() {
-        Some(changes) if dry_run => {
+        Some(changes) if dry_run || output.force_preview() => {
             if text {
                 changes.render_diff(&ctx, stdout)?;
             } else {
@@ -291,10 +289,10 @@ fn dispatch(
         Some(changes) => Some(changes::apply(changes, &ctx)?),
         None => None,
     };
-    match (format, report, sarif) {
-        (_, _, Some(sarif)) => write_json(stdout, &sarif)?,
-        (Some("json"), _, _) => write_json(stdout, &output.json()?)?,
-        (Some("github"), Some(report), _) => {
+    match (format, report) {
+        (Some("sarif"), Some(report)) => write_json(stdout, &report.sarif(&ctx))?,
+        (Some("json"), _) => write_json(stdout, &output.json()?)?,
+        (Some("github"), Some(report)) => {
             report.render_github(&ctx, stdout).map_err(output_error)?;
         }
         _ => output.render(stdout).map_err(output_error)?,

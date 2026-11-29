@@ -1,10 +1,12 @@
 //! The workspace and registry resources available to a running command.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::check::DynCheck;
 use crate::config::{ConfigTree, ProjectConfig, SectionPath};
@@ -16,7 +18,7 @@ pub enum Access {
     Write,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Ctx {
     root: PathBuf,
     commands: Vec<Meta>,
@@ -28,6 +30,20 @@ pub struct Ctx {
     execution: Execution,
     pub(crate) cache_dir: PathBuf,
     pub(crate) artifact_dir: PathBuf,
+    preview: bool,
+    overlay: Arc<Overlay>,
+    read_snapshot: Option<Arc<Mutex<Overlay>>>,
+}
+
+pub(crate) type Overlay = BTreeMap<PathBuf, Arc<[u8]>>;
+
+impl fmt::Debug for Ctx {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Ctx")
+            .field("root", &self.root)
+            .field("preview", &self.preview)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Ctx {
@@ -66,6 +82,9 @@ impl Ctx {
             execution: Execution::default(),
             cache_dir: PathBuf::from(".tinker/cache"),
             artifact_dir: PathBuf::from(".tinker/out"),
+            preview: false,
+            overlay: Arc::default(),
+            read_snapshot: None,
         })
     }
 
@@ -121,6 +140,65 @@ impl Ctx {
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    /// Set whether this invocation previews changes instead of applying them.
+    #[must_use]
+    pub fn with_preview(mut self, preview: bool) -> Self {
+        self.preview = preview;
+        self
+    }
+
+    pub(crate) fn previews_changes(&self) -> bool {
+        self.preview
+    }
+
+    pub(crate) fn with_overlay(mut self, overlay: Arc<Overlay>) -> Self {
+        self.overlay = overlay;
+        self
+    }
+
+    pub(crate) fn overlay(&self) -> &Arc<Overlay> {
+        &self.overlay
+    }
+
+    pub(crate) fn with_read_snapshot(mut self) -> Self {
+        self.read_snapshot = Some(Arc::default());
+        self
+    }
+
+    /// Read a file, including the current proposed contents during aggregate fix rounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be resolved or read.
+    pub fn read(&self, path: &Path) -> Result<Vec<u8>, Error> {
+        self.read_shared(path).map(|contents| contents.to_vec())
+    }
+
+    pub(crate) fn read_shared(&self, path: &Path) -> Result<Arc<[u8]>, Error> {
+        let file = self.resolve(path, Access::Read)?;
+        if let Some(bytes) = self.overlay.get(&file) {
+            return Ok(Arc::clone(bytes));
+        }
+        let read = |file: &Path| {
+            fs::read(file)
+                .map(Arc::from)
+                .map_err(|error| Error::Failed(format!("{}: {error}", path.display())))
+        };
+        if let Some(snapshot) = &self.read_snapshot {
+            let mut contents = snapshot
+                .lock()
+                .map_err(|_| Error::Failed("fix input snapshot is unavailable".into()))?;
+            if let Some(bytes) = contents.get(&file) {
+                return Ok(Arc::clone(bytes));
+            }
+            let bytes = read(&file)?;
+            contents.insert(file, Arc::clone(&bytes));
+            Ok(bytes)
+        } else {
+            read(&file)
+        }
     }
 
     #[must_use]

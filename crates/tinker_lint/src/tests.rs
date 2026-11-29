@@ -59,7 +59,9 @@ fn a_rewrite_proposes_an_exact_edit_without_writing() {
     assert_eq!(outcome.exit, Exit::Findings);
     assert_eq!(outcome.files.len(), 0);
     let report = report(&outcome);
-    let proposal = report["diagnostics"][0]["fix"].as_array().unwrap();
+    let fix = &report["diagnostics"][0]["fix"];
+    assert_eq!(fix["applicability"], "unsafe");
+    let proposal = fix["changes"].as_array().unwrap();
     let [proposal] = proposal.as_slice() else {
         panic!("expected one file edit: {proposal:?}");
     };
@@ -232,5 +234,80 @@ fn invalid_rule_files_explain_the_configuration_error() {
     assert!(
         outcome.stderr.contains("use either pattern or rule"),
         "{outcome}"
+    );
+}
+
+#[test]
+fn safe_fixes_respect_the_baseline_and_preview_without_writing() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let case = fixture("rust-lint-check/stable");
+    copy_tree(&case, root);
+    let rules = root.join("rules/replacement.yml");
+    let config = fs::read_to_string(&rules).unwrap();
+    fs::write(&rules, format!("{config}\napplicability: safe\n")).unwrap();
+    let original = fs::read_to_string(root.join("src/matched.rs")).unwrap();
+
+    let mut registry = tinker_core::Registry::new(tinker_core::GROUPS);
+    tinker_core::builtin::register(&mut registry);
+    crate::register(&mut registry);
+    let invoke = |args: &[&str]| {
+        let prefix = [
+            "tinker",
+            "--root",
+            root.to_str().unwrap(),
+            "check",
+            "--format",
+            "json",
+        ];
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let exit = tinker_core::cli::run(
+            &registry,
+            prefix.into_iter().chain(args.iter().copied()),
+            &mut out,
+            &mut err,
+        );
+        (
+            exit,
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    };
+    let (exit, _, diagnostic) = invoke(&["--update-baseline", "--baseline", "known.json"]);
+    assert_eq!(exit, Exit::Success, "{diagnostic}");
+    fs::write(root.join("src/new.rs"), &original).unwrap();
+
+    let (exit, report, diff) = invoke(&["--diff", "--baseline", "known.json"]);
+    assert_eq!(exit, Exit::Findings, "{diff}");
+    let report: Value = serde_json::from_str(&report).unwrap();
+    assert_eq!(report["diagnostics"][0]["location"]["path"], "src/new.rs");
+    assert_eq!(report["changes"][0]["path"], "src/new.rs");
+    assert!(
+        diff.lines()
+            .any(|line| line.starts_with('+') && line.contains("new_name(3)")),
+        "{diff}"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("src/new.rs")).unwrap(),
+        original
+    );
+
+    let (exit, report, diagnostic) =
+        invoke(&["--fix", "--update-baseline", "--baseline", "known.json"]);
+    assert_eq!(exit, Exit::Success, "{diagnostic}");
+    let report: Value = serde_json::from_str(&report).unwrap();
+    let baseline: Value =
+        serde_json::from_slice(&fs::read(root.join("known.json")).unwrap()).unwrap();
+    assert_eq!(report["diagnostics"], serde_json::json!([]));
+    assert_eq!(baseline["entries"].as_array().unwrap().len(), 1);
+    assert_eq!(baseline["entries"][0]["path"], "src/matched.rs");
+    assert_eq!(
+        fs::read_to_string(root.join("src/matched.rs")).unwrap(),
+        original
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("src/new.rs")).unwrap(),
+        fs::read_to_string(case.join("expected/matched.txt")).unwrap(),
     );
 }

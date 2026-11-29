@@ -28,8 +28,8 @@ tinker commands --format json     # the registry
   `tinker config-schema` prints a schema for the optional workspace `tinker.toml`.
 - **Exit codes** a script can branch on: success, findings, usage error, a missing
   external program.
-- `--fix` applies safe fixes, `--diff` prints them instead, an unsafe fix is applied only
-  by name (docs/check.md).
+- `check --fix` applies safe fixes. `--unsafe-fixes RULE` applies a named unsafe fix.
+  `--diff` previews the selected fixes and reports the original findings (docs/check.md).
 - A baseline file and a changed-files mode, so it can be adopted on an old repository.
 - `tinker doctor` reports the external programs and the commands they unlock.
 
@@ -88,6 +88,7 @@ its default `mcp` feature.
 - **Safety.** Every tool carries the MCP annotations (`readOnlyHint`, `destructiveHint`,
   `idempotentHint`) from its metadata. A writing tool returns a diff and applies its
   proposed changes within the workspace only when the caller sends `"apply": true` (D-014).
+  For `check`, `"diff": true` forces a preview.
 - **Results.** The response carries structured JSON and a text copy for clients. Returning
   long results as paths and images as image content is planned for later commands.
 - **Long operations** -- a trace capture, a screen recording -- report progress and stop

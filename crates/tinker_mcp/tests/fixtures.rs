@@ -227,6 +227,21 @@ async fn writes_require_explicit_apply_within_the_workspace() {
     assert_eq!(invalid["content"][0]["text"], "apply must be a boolean");
     assert!(!target.exists());
 
+    let preview = client
+        .tool(
+            "fixture-write",
+            json!({"path": "preview.txt", "apply": true}),
+        )
+        .await;
+    assert_eq!(preview["isError"], false, "{preview}");
+    assert!(
+        preview["content"][1]["text"]
+            .as_str()
+            .unwrap()
+            .contains("+synthetic output")
+    );
+    assert!(!workspace.join("preview.txt").exists());
+
     let applied = client
         .tool(
             "fixture-write",
@@ -425,6 +440,8 @@ struct WriteOutput {
     path: String,
     #[serde(skip_serializing)]
     changes: Changes,
+    #[serde(skip)]
+    preview: bool,
 }
 
 impl Render for WriteOutput {
@@ -434,6 +451,10 @@ impl Render for WriteOutput {
 
     fn changes(&self) -> Option<&Changes> {
         Some(&self.changes)
+    }
+
+    fn force_preview(&self) -> bool {
+        self.preview
     }
 }
 
@@ -451,6 +472,7 @@ impl Command for Writer {
     fn run(&self, ctx: &Ctx, input: WriteInput) -> Result<WriteOutput, Error> {
         Ok(WriteOutput {
             path: ctx.relative(&input.path),
+            preview: input.path == Path::new("preview.txt"),
             changes: Changes(vec![Change::Create {
                 path: input.path,
                 bytes: b"synthetic output\n".to_vec(),

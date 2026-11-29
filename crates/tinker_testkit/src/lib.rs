@@ -5,7 +5,7 @@ mod fixture;
 pub mod slow;
 
 pub use contract::contract;
-pub use fixture::{FileContent, Outcome, cli, json, snapshot_name};
+pub use fixture::{FileContent, Outcome, assert_fix_idempotent, cli, json, snapshot_name};
 
 use tinker_core::{GROUPS, Registry, builtin};
 

@@ -1,6 +1,5 @@
 //! Check the original SVG elements and attributes before a renderer normalizes them.
 
-use std::fs;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::str;
@@ -10,8 +9,8 @@ use roxmltree::{Document, Node, TextPos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tinker_core::{
-    Access, Check, Command, Ctx, Diagnostic, Effect, Error, Location, Meta, Position, Report,
-    Scope, Severity, Span,
+    Check, Command, Ctx, Diagnostic, Effect, Error, Location, Meta, Position, Report, Scope,
+    Severity, Span,
 };
 
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
@@ -74,10 +73,8 @@ impl Command for SvgCheck {
         let mut report = Report::default();
         for path in ctx.walk(&input.paths, &["svg"])? {
             ctx.execution().check()?;
-            let file = ctx.resolve(&path, Access::Read)?;
             let display_path = ctx.relative(&path);
-            let bytes = fs::read(&file)
-                .map_err(|error| Error::Failed(format!("{display_path}: {error}")))?;
+            let bytes = ctx.read(&path)?;
             check_svg(&display_path, &bytes, &input, &mut report);
         }
         Ok(report)

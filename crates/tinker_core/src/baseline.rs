@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use clap::Args;
 use schemars::JsonSchema;
@@ -90,9 +91,29 @@ impl Selection<'_> {
 pub(crate) struct Filter<'a> {
     ctx: &'a Ctx,
     selected: Selection<'a>,
-    baseline: Option<(PathBuf, Baseline)>,
-    update: bool,
+    baseline: Option<BaselineFile>,
     suppressions: &'a [Suppression],
+}
+
+struct BaselineFile {
+    path: PathBuf,
+    baseline: Baseline,
+    contents: Option<Arc<[u8]>>,
+}
+
+enum Decision {
+    Show,
+    New,
+    Hide,
+}
+
+#[derive(Default)]
+struct Evaluation {
+    decisions: Vec<Decision>,
+    matched: Vec<bool>,
+    seen: BTreeMap<Entry, usize>,
+    recorded: BTreeMap<Entry, usize>,
+    partial: bool,
 }
 
 impl<'a> Filter<'a> {
@@ -137,60 +158,59 @@ impl<'a> Filter<'a> {
             ctx,
             selected: selection,
             baseline,
-            update: options.update_baseline,
             suppressions,
         })
     }
 
-    pub(crate) fn apply(&self, report: &mut Report) -> Result<Option<Change>, Error> {
-        let partial = report
-            .diagnostics
-            .iter()
-            .any(|diagnostic| diagnostic.code == "check/checker-failed");
-        let mut matched = vec![false; self.suppressions.len()];
-        let mut seen = BTreeMap::<Entry, usize>::new();
-        let mut recorded = BTreeMap::<Entry, usize>::new();
-        let mut fingerprints = Fingerprints::new(self.ctx);
-        if let Some((_, baseline)) = &self.baseline {
-            for finding in &baseline.entries {
-                *recorded.entry(finding.clone()).or_default() += 1;
-            }
+    pub(crate) fn fix_selection(
+        &self,
+        workspace: &Ctx,
+        imported: &[Diagnostic],
+        report: &Report,
+    ) -> Vec<bool> {
+        let evaluation = self.evaluate(workspace, imported.iter().chain(&report.diagnostics));
+        evaluation
+            .decisions
+            .into_iter()
+            .skip(imported.len())
+            .map(|decision| !evaluation.partial && matches!(decision, Decision::New))
+            .collect()
+    }
+
+    pub(crate) fn propose_at<'d>(
+        &self,
+        workspace: &Ctx,
+        diagnostics: impl IntoIterator<Item = &'d Diagnostic>,
+    ) -> Result<Option<Change>, Error> {
+        let evaluation = self.evaluate(workspace, diagnostics);
+        if evaluation.partial {
+            return Ok(None);
         }
+        self.updated_change(evaluation.seen)
+    }
 
-        report.diagnostics.retain(|diagnostic| {
-            let path = self.ctx.relative(Path::new(diagnostic.location.path()));
-            let path = Path::new(&path);
-            if path != Path::new(".") && !self.selected.includes(path) {
-                return !self.selected.exact;
+    pub(crate) fn apply_at(
+        &self,
+        workspace: &Ctx,
+        report: &mut Report,
+        update: bool,
+    ) -> Result<Option<Change>, Error> {
+        let Evaluation {
+            decisions,
+            matched,
+            seen,
+            recorded,
+            partial,
+        } = self.evaluate(workspace, &report.diagnostics);
+        let mut decisions = decisions.into_iter();
+        report.diagnostics.retain(|_| {
+            let decision = decisions.next().expect("each diagnostic was evaluated");
+            match decision {
+                Decision::Show => true,
+                Decision::New => !update || partial,
+                Decision::Hide => false,
             }
-            if diagnostic.code == "check/checker-failed" {
-                return true;
-            }
-            let mut suppressed = false;
-            for (hit, suppression) in matched.iter_mut().zip(self.suppressions) {
-                if suppression.rule == diagnostic.code
-                    && Path::new(&suppression.path) == path
-                    && !cfg!(mutant = "mutant_check_ignores_suppressions")
-                {
-                    *hit = true;
-                    suppressed = true;
-                }
-            }
-            if self.baseline.is_none() {
-                return !suppressed;
-            }
-            let entry = Entry {
-                path: path.to_string_lossy().into_owned(),
-                rule: diagnostic.code.clone(),
-                fingerprint: fingerprints.of(diagnostic),
-            };
-            let allowed = recorded.get(&entry).copied().unwrap_or_default();
-            let count = seen.entry(entry).or_default();
-            *count += 1;
-            let accepted = *count <= allowed && !cfg!(mutant = "mutant_check_ignores_baseline");
-            !suppressed && !accepted && (!self.update || partial)
         });
-
         if partial {
             return Ok(None);
         }
@@ -224,17 +244,89 @@ impl<'a> Filter<'a> {
                 ));
             }
         }
-        if self.update {
+        if update {
             return self.updated_change(seen);
         }
         Ok(None)
     }
 
+    fn evaluate<'d>(
+        &self,
+        workspace: &Ctx,
+        diagnostics: impl IntoIterator<Item = &'d Diagnostic>,
+    ) -> Evaluation {
+        let mut evaluation = Evaluation {
+            matched: vec![false; self.suppressions.len()],
+            ..Evaluation::default()
+        };
+        let mut fingerprints = Fingerprints::new(workspace);
+        if let Some(file) = &self.baseline {
+            for finding in &file.baseline.entries {
+                *evaluation.recorded.entry(finding.clone()).or_default() += 1;
+            }
+        }
+        for diagnostic in diagnostics {
+            let decision = self.classify(workspace, diagnostic, &mut evaluation, &mut fingerprints);
+            evaluation.decisions.push(decision);
+        }
+        evaluation
+    }
+
+    fn classify(
+        &self,
+        workspace: &Ctx,
+        diagnostic: &Diagnostic,
+        evaluation: &mut Evaluation,
+        fingerprints: &mut Fingerprints<'_>,
+    ) -> Decision {
+        if diagnostic.code == "check/checker-failed" {
+            evaluation.partial = true;
+            return Decision::Show;
+        }
+        let path = workspace.relative(Path::new(diagnostic.location.path()));
+        let path = Path::new(&path);
+        if path != Path::new(".") && !self.selected.includes(path) {
+            return if self.selected.exact {
+                Decision::Hide
+            } else {
+                Decision::Show
+            };
+        }
+        let mut suppressed = false;
+        for (hit, suppression) in evaluation.matched.iter_mut().zip(self.suppressions) {
+            if suppression.rule == diagnostic.code
+                && Path::new(&suppression.path) == path
+                && !cfg!(mutant = "mutant_check_ignores_suppressions")
+            {
+                *hit = true;
+                suppressed = true;
+            }
+        }
+        let mut accepted = false;
+        if self.baseline.is_some() {
+            let entry = Entry {
+                path: path.to_string_lossy().into_owned(),
+                rule: diagnostic.code.clone(),
+                fingerprint: fingerprints.of(diagnostic),
+            };
+            let allowed = evaluation.recorded.get(&entry).copied().unwrap_or_default();
+            let count = evaluation.seen.entry(entry).or_default();
+            *count += 1;
+            accepted = *count <= allowed && !cfg!(mutant = "mutant_check_ignores_baseline");
+        }
+        if suppressed || accepted {
+            Decision::Hide
+        } else {
+            Decision::New
+        }
+    }
+
     fn updated_change(&self, seen: BTreeMap<Entry, usize>) -> Result<Option<Change>, Error> {
-        let Some((path, previous)) = &self.baseline else {
+        let Some(file) = &self.baseline else {
             return Ok(None);
         };
-        let entries = previous
+        let entries = file
+            .baseline
             .entries
             .iter()
             .filter(|entry| !self.selected.includes(Path::new(&entry.path)) && entry.path != ".")
@@ -255,45 +347,48 @@ impl<'a> Filter<'a> {
         if cfg!(mutant = "mutant_check_does_not_propose_baseline") {
             return Ok(None);
         }
-        let resolved = self.ctx.resolve(path, Access::Write)?;
-        let relative = PathBuf::from(self.ctx.relative(&resolved));
-        Ok(Some(if resolved.exists() {
-            Change::Replace {
-                path: relative,
+        let path = PathBuf::from(self.ctx.relative(&file.path));
+        Ok(Some(match &file.contents {
+            Some(expected) => Change::ReplaceIfUnchanged {
+                path,
                 bytes,
-            }
-        } else {
-            Change::Create {
-                path: relative,
-                bytes,
-            }
+                expected: Arc::clone(expected),
+            },
+            None => Change::Create { path, bytes },
         }))
     }
 }
 
-fn load(ctx: &Ctx, path: &Path, update: bool) -> Result<(PathBuf, Baseline), Error> {
+fn load(ctx: &Ctx, path: &Path, update: bool) -> Result<BaselineFile, Error> {
     let access = if update { Access::Write } else { Access::Read };
     let resolved = ctx.resolve(path, access)?;
-    let data = match fs::read(&resolved) {
+    let (baseline, contents) = match fs::read(&resolved) {
         Ok(bytes) => {
-            let value: Baseline = serde_json::from_slice(&bytes)
+            let parsed: Baseline = serde_json::from_slice(&bytes)
                 .map_err(|error| Error::Usage(format!("{}: {error}", path.display())))?;
-            if value.version != VERSION {
+            if parsed.version != VERSION {
                 return Err(Error::Usage(format!(
                     "{}: unsupported baseline version {}",
                     path.display(),
-                    value.version
+                    parsed.version
                 )));
             }
-            value
+            (parsed, Some(Arc::from(bytes)))
         }
-        Err(error) if update && error.kind() == ErrorKind::NotFound => Baseline {
-            version: VERSION,
-            entries: Vec::new(),
-        },
+        Err(error) if update && error.kind() == ErrorKind::NotFound => (
+            Baseline {
+                version: VERSION,
+                entries: Vec::new(),
+            },
+            None,
+        ),
         Err(error) => return Err(Error::Usage(format!("{}: {error}", path.display()))),
     };
-    Ok((path.to_owned(), data))
+    Ok(BaselineFile {
+        path: resolved,
+        baseline,
+        contents,
+    })
 }
 
 fn warning(path: String, code: &str, message: String) -> Diagnostic {

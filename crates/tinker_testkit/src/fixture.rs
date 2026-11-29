@@ -68,6 +68,55 @@ impl fmt::Display for Outcome {
 /// Panics if the fixture cannot be opened, has an invalid `cmd` file, or cannot be copied.
 #[must_use]
 pub fn cli(register: fn(&mut Registry), case: &Path) -> Outcome {
+    let args = cli_args(case);
+    let registry = registry(register);
+    run_case(case, |root, stdout, stderr| {
+        run_cli(&registry, root, &args, stdout, stderr)
+    })
+}
+
+/// Apply a fixture's fix twice in the same temporary workspace.
+///
+/// # Panics
+///
+/// Panics if either invocation fails, the first applies no fix, or the second changes files.
+pub fn assert_fix_idempotent(register: fn(&mut Registry), case: &Path) {
+    let args = cli_args(case);
+    let registry = registry(register);
+    let _ = run_case(case, |root, stdout, stderr| {
+        let before = read_files(root).expect("read files before applying the fix");
+        let first = run_cli(&registry, root, &args, stdout, stderr);
+        assert!(
+            matches!(first, Exit::Success | Exit::Findings),
+            "{first:?}: {}",
+            String::from_utf8_lossy(stderr)
+        );
+        let once = read_files(root).expect("read files after applying the fix");
+        assert_ne!(before, once, "the fixture did not apply a fix");
+        let mut second_stdout = Vec::new();
+        let mut second_stderr = Vec::new();
+        let second = run_cli(
+            &registry,
+            root,
+            &args,
+            &mut second_stdout,
+            &mut second_stderr,
+        );
+        assert!(
+            matches!(second, Exit::Success | Exit::Findings),
+            "{second:?}: {}",
+            String::from_utf8_lossy(&second_stderr)
+        );
+        let twice = read_files(root).expect("read files after applying the fix again");
+        // Mutant (`mutant_fix_idempotency_unchecked`): ignore changes from the second invocation.
+        if !cfg!(mutant = "mutant_fix_idempotency_unchecked") {
+            assert_eq!(once, twice, "the fix changed files when applied twice");
+        }
+        first
+    });
+}
+
+fn cli_args(case: &Path) -> Vec<String> {
     let cmd = fs::read_to_string(case.join("cmd"))
         .unwrap_or_else(|error| panic!("could not read {}/cmd: {error}", case.display()));
     let mut lines = cmd.lines();
@@ -88,16 +137,24 @@ pub fn cli(register: fn(&mut Registry), case: &Path) -> Outcome {
         case.display()
     );
 
-    run_case(case, |root, stdout, stderr| {
-        let args = [
-            OsString::from("tinker"),
-            OsString::from("--root"),
-            root.into(),
-        ]
-        .into_iter()
-        .chain(args.into_iter().map(OsString::from));
-        tinker_core::cli::run(&registry(register), args, stdout, stderr)
-    })
+    args
+}
+
+fn run_cli(
+    registry: &Registry,
+    root: &Path,
+    args: &[String],
+    stdout: &mut Vec<u8>,
+    stderr: &mut Vec<u8>,
+) -> Exit {
+    let args = [
+        OsString::from("tinker"),
+        OsString::from("--root"),
+        root.into(),
+    ]
+    .into_iter()
+    .chain(args.iter().map(OsString::from));
+    tinker_core::cli::run(registry, args, stdout, stderr)
 }
 
 /// Invoke the command with JSON input and capture the text rendering of its result.

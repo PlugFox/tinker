@@ -9,8 +9,8 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tinker_core::{
-    Change, Changes, Check, Command, Ctx, Diagnostic, Effect, Error, Location, Meta, Report, Scope,
-    Severity, TextEdit,
+    Applicability, Change, Changes, Check, Command, Ctx, Diagnostic, Effect, Error, Fix, Location,
+    Meta, Report, Scope, Severity, TextEdit,
 };
 use tinker_syntax::{SupportLang, node_span};
 
@@ -52,7 +52,7 @@ impl<const N: usize> Command for Lint<N> {
         let dialect = &DIALECTS[N];
         let globals = GlobalRules::default();
         let mut rules = Vec::new();
-        let mut provenance = BTreeMap::new();
+        let mut metadata = BTreeMap::new();
         for (id, rule) in catalog.rules {
             if !dialect.has_language(rule.config.language)
                 || !rule.enabled(input.preview || catalog.previews)
@@ -62,7 +62,7 @@ impl<const N: usize> Command for Lint<N> {
             let compiled = RuleConfig::try_from(rule.config, &globals).map_err(|error| {
                 invalid(&rule.source, format!("`{id}`: {}", error_chain(&error)))
             })?;
-            provenance.insert(id, rule.provenance);
+            metadata.insert(id, (rule.provenance, rule.applicability));
             rules.push(compiled);
         }
         let mut report = Report::default();
@@ -93,6 +93,7 @@ impl<const N: usize> Command for Lint<N> {
             });
             let root = ast.root();
             for rule in candidates {
+                let (provenance, applicability) = &metadata[&rule.id];
                 for matched in root.find_all(&rule.matcher) {
                     report.diagnostics.push(Diagnostic {
                         location: Location::File {
@@ -102,8 +103,8 @@ impl<const N: usize> Command for Lint<N> {
                         severity: severity(&rule.severity),
                         code: rule.id.clone(),
                         message: rule.get_message(&matched),
-                        fix: proposal(&path, ast.source(), rule, &matched),
-                        provenance: provenance.get(&rule.id).cloned(),
+                        fix: proposal(&path, ast.source(), rule, &matched, *applicability),
+                        provenance: Some(provenance.clone()),
                     });
                 }
             }
@@ -134,7 +135,8 @@ fn proposal(
     source: &str,
     rule: &RuleConfig<SupportLang>,
     matched: &NodeMatch<'_, StrDoc<SupportLang>>,
-) -> Option<Changes> {
+    applicability: Applicability,
+) -> Option<Fix> {
     // Mutant (`mutant_lint_fix_dropped`): matching rules never propose an edit.
     if cfg!(mutant = "mutant_lint_fix_dropped") {
         return None;
@@ -144,8 +146,11 @@ fn proposal(
     let end = start.checked_add(edit.deleted_length)?;
     let text = String::from_utf8(edit.inserted_text).ok()?;
     let previous = source.get(start..end)?;
-    (previous != text).then_some(Changes(vec![Change::Edit {
-        path: path.into(),
-        edits: vec![TextEdit { start, end, text }],
-    }]))
+    (previous != text).then_some(Fix {
+        applicability,
+        changes: Changes(vec![Change::Edit {
+            path: path.into(),
+            edits: vec![TextEdit { start, end, text }],
+        }]),
+    })
 }

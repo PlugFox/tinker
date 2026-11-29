@@ -1,11 +1,10 @@
 //! Project-defined syntax rules and proposed rewrites.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use schemars::JsonSchema;
 use serde::Deserialize;
-use tinker_core::{Access, ConfigSection, Ctx, Error, Registry};
+use tinker_core::{ConfigSection, Ctx, Error, Registry};
 use tinker_syntax::{Language, SupportLang};
 
 mod check;
@@ -127,8 +126,8 @@ pub fn register(registry: &mut Registry) {
 }
 
 fn read_text(ctx: &Ctx, path: &Path) -> Result<String, Error> {
-    let bytes = fs::read(ctx.resolve(path, Access::Read)?)
-        .map_err(|error| Error::Failed(format!("{}: {error}", ctx.relative(path))))?;
+    ctx.execution().check()?;
+    let bytes = ctx.read(path)?;
     String::from_utf8(bytes)
         .map_err(|error| Error::Failed(format!("{}: {error}", ctx.relative(path))))
 }

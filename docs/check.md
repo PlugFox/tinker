@@ -115,14 +115,17 @@ reason = "The migration still reads this format"
 
 ## Fixes
 
-- A fix is a set of non-overlapping edits. Fixes are applied in rounds until nothing
-  changes, and every fix is tested for idempotency: applying it twice equals applying it
-  once.
-- **Safe** fixes keep behaviour and are applied by `--fix`. **Unsafe** ones may change
-  behaviour or pixels -- converting an image's format, simplifying a mesh -- and are
-  applied only when asked for by name.
-- A fix to a binary file replaces the file; its output carries the before and after sizes
-  and, where it helps, a preview.
+- A fix edits or replaces existing workspace files. Disjoint edits share a round.
+  Conflicting fixes wait for fresh findings from the next round. The checker reads each
+  round's provisional contents through `Ctx::read`. A cycle or ten rounds without
+  convergence fails before the frontend writes.
+- `check --fix` selects safe fixes. `--unsafe-fixes RULE` selects the named unsafe rule.
+  Pass both options to select both kinds. `--diff` previews safe fixes by default.
+  With `--unsafe-fixes`, it previews the selected rules.
+- Previews keep the original report. Applied fixes report the findings that remain.
+  Binary replacements show the before and after sizes and use atomic writes.
+- `tinker_testkit::assert_fix_idempotent` applies a fixture's fix twice in one temporary
+  workspace and checks that the second pass leaves its files unchanged.
 - Formatting is not a fix: it is delegated to each language's formatter.
 
 ## New rules are previews
