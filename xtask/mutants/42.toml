@@ -47,3 +47,9 @@ name = "mutant_gltf_resource_escapes_workspace"
 breaks = "a relative model resource resolves outside the workspace"
 package = "tinker_gltf"
 test = "density::tests::model_resources_cannot_escape_the_workspace"
+
+[[mutant]]
+name = "mutant_gltf_density_loses_local_detail"
+breaks = "Small triangle edges are lost when rotating geometry far from its origin"
+package = "tinker_gltf"
+test = "density::tests::rotating_an_offset_mesh_preserves_small_edges_and_surface_area"

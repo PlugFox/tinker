@@ -101,6 +101,34 @@ fn bounding_box_area_surface_area_and_edge_distribution_are_independent() {
 }
 
 #[test]
+fn rotating_an_offset_mesh_preserves_small_edges_and_surface_area() {
+    let mut source = source();
+    let positions = [[0.0_f32, 1e20, 0.0], [1.0, 1e20, 0.0], [0.0, 1e20, 1.0]];
+    let bytes: Vec<u8> = positions
+        .into_iter()
+        .flatten()
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    source["buffers"][0] = json!({"byteLength": bytes.len(), "uri": format!("data:application/octet-stream;base64,{}", STANDARD.encode(bytes))});
+    source["bufferViews"][0]["byteLength"] = json!(36);
+    source["accessors"][0]["min"] = json!([0.0_f32, 1e20, 0.0]);
+    source["accessors"][0]["max"] = json!([1.0_f32, 1e20, 1.0]);
+    source["nodes"][0] = json!({"mesh": 0, "matrix": [
+         0.5, 0.5, 0, 0,
+        -0.5, 0.5, 0, 0,
+           0,   0, 1, 0,
+           0,   0, 0, 1
+    ]});
+
+    let output = analyze_source(&source, None).unwrap();
+    let stats = &output.nodes[0].stats;
+    assert_eq!(stats.degenerate_triangles, 0);
+    approximately(stats.surface_area, 0.5_f64.sqrt() / 2.0);
+    approximately(stats.bounding_box_area, 2.5);
+    approximately(stats.edge_lengths.as_ref().unwrap().minimum, 0.5_f64.sqrt());
+}
+
+#[test]
 fn strips_and_fans_expand_to_triangles_and_lines_are_skipped() {
     let mut source = source();
     source["accessors"][0]["count"] = json!(4);

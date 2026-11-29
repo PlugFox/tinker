@@ -433,7 +433,7 @@ impl Geometry {
         })
     }
 
-    fn triangles(&self, transform: Matrix) -> impl Iterator<Item = [Point; 3]> + '_ {
+    fn triangles(&self) -> impl Iterator<Item = [Point; 3]> + '_ {
         (0..self.triangles).map(move |index| {
             let vertices = match self.mode {
                 Mode::Triangles => [index * 3, index * 3 + 1, index * 3 + 2],
@@ -447,7 +447,7 @@ impl Geometry {
                     .indices
                     .as_ref()
                     .map_or(index, |indices| indices[index] as usize);
-                direction(transform, self.positions[vertex].map(f64::from))
+                self.positions[vertex].map(f64::from)
             })
         })
     }
@@ -466,17 +466,31 @@ fn measure(
     transform: Matrix,
     resolution: u8,
 ) -> Result<Stats, Error> {
+    let local_triangles = || geometry.iter().flat_map(Geometry::triangles);
+    let Some([first_vertex, ..]) = local_triangles().next() else {
+        return Ok(Stats::default());
+    };
+    // Mutant (`mutant_gltf_density_loses_local_detail`): rotate absolute vertices before
+    // calculating differences, losing small edges far from the mesh's origin.
+    let loses_detail = cfg!(mutant = "mutant_gltf_density_loses_local_detail");
+    let origin = if loses_detail { [0.0; 3] } else { first_vertex };
     let triangles = || {
-        geometry
-            .iter()
-            .flat_map(|primitive| primitive.triangles(transform))
+        local_triangles().map(|local| {
+            let points = local.map(|point| direction(transform, difference(point, origin)));
+            let sides = if loses_detail {
+                edges(points)
+            } else {
+                edges(local).map(|edge| direction(transform, edge))
+            };
+            (points, sides)
+        })
     };
     let mut totals = Totals::default();
-    for (index, triangle) in triangles().enumerate() {
+    for (index, (points, sides)) in triangles().enumerate() {
         if index.is_multiple_of(4096) {
             ctx.execution().check()?;
         }
-        totals.add_triangle(triangle)?;
+        totals.add_triangle(points, sides)?;
     }
     let Some(bounds) = totals.bounds else {
         return Ok(Stats::default());
@@ -485,7 +499,10 @@ fn measure(
     let [x, y, z] = size;
     let box_area = 2.0 * (x * y + y * z + z * x);
     let voxel_size = x.max(y).max(z) / f64::from(resolution);
-    let translation = std::array::from_fn(|axis| transform[3][axis]);
+    let translation = add(
+        direction(transform, origin),
+        std::array::from_fn(|axis| transform[3][axis]),
+    );
     let world_bounds = Bounds {
         min: add(bounds.min, translation),
         max: add(bounds.max, translation),
@@ -507,13 +524,13 @@ fn measure(
     }
     let mut histogram = [0; EDGE_BINS as usize];
     let mut grid = VoxelGrid::new(resolution);
-    for (index, triangle) in triangles().enumerate() {
+    for (index, (triangle, sides)) in triangles().enumerate() {
         if index.is_multiple_of(4096) {
             ctx.execution().check()?;
         }
         // Mutant (`mutant_gltf_density_edges_ignored`): leave the edge distribution empty.
         if !cfg!(mutant = "mutant_gltf_density_edges_ignored") {
-            for length in edges(triangle).map(norm) {
+            for length in sides.map(norm) {
                 let bin = bucket(
                     length - totals.minimum_edge,
                     totals.maximum_edge - totals.minimum_edge,
@@ -573,13 +590,12 @@ impl Default for Totals {
 }
 
 impl Totals {
-    fn add_triangle(&mut self, triangle: [Point; 3]) -> Result<(), Error> {
+    fn add_triangle(&mut self, triangle: [Point; 3], [a, b, c]: [Point; 3]) -> Result<(), Error> {
         if !triangle.iter().flatten().all(|value| value.is_finite()) {
             return Err(Error::Failed(
                 "transformed vertices are outside the finite numeric range".into(),
             ));
         }
-        let [a, b, c] = edges(triangle);
         let area = norm(cross(a, b)) / 2.0;
         // Mutant (`mutant_gltf_density_surface_ignored`): omit each triangle's area from the total.
         if !cfg!(mutant = "mutant_gltf_density_surface_ignored") {
