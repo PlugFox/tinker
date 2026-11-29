@@ -77,3 +77,9 @@ name = "mutant_flutter_resolution_size_ignored"
 breaks = "an incorrectly scaled resolution variant passes"
 package = "tinker_image"
 test = "tests::flutter_checks_local_references_and_exact_density_with_variant_only_fallback"
+
+[[mutant]]
+name = "mutant_image_vector_group_transform_ignored"
+breaks = "Paths in nested Android vector groups inherit their parent transform."
+package = "tinker_image"
+test = "tests::deeply_nested_vector_groups_inherit_their_outer_transform"

@@ -197,52 +197,71 @@ pub(crate) fn adaptive_vector(ctx: &Ctx, path: &Path) -> Result<Option<Diagnosti
             (ANDROID_SAFE_ZONE - 1.0) * width / 2.0,
             (ANDROID_SAFE_ZONE - 1.0) * height / 2.0,
         );
-        width > 0.0 && height > 0.0 && reaches_outside(vector, Affine::IDENTITY, safe)
+        width > 0.0 && height > 0.0 && reaches_outside(vector, safe)
     });
     Ok(outside.then(|| outside_safe_zone(&ctx.relative(path))))
 }
 
-fn reaches_outside(node: Node<'_, '_>, parent: Affine, safe: Rect) -> bool {
-    let transform = if node.has_tag_name("group") {
-        let pivot = Vec2::new(number(node, "pivotX", 0.0), number(node, "pivotY", 0.0));
-        let translate = Vec2::new(
-            number(node, "translateX", 0.0),
-            number(node, "translateY", 0.0),
-        );
-        parent
-            * Affine::translate(translate + pivot)
-            * Affine::rotate(number(node, "rotation", 0.0).to_radians())
-            * Affine::scale_non_uniform(number(node, "scaleX", 1.0), number(node, "scaleY", 1.0))
-            * Affine::translate(-pivot)
-    } else {
-        parent
-    };
-    if node.has_tag_name("path") {
-        let fill = number(node, "fillAlpha", 1.0) > 0.0 && color_visible(node, "fillColor");
-        let stroke = if number(node, "strokeAlpha", 1.0) > 0.0 && color_visible(node, "strokeColor")
+fn reaches_outside(root: Node<'_, '_>, safe: Rect) -> bool {
+    // The XML input size limits total nodes. Use a heap stack for nested groups.
+    let mut nodes = vec![(root, Affine::IDENTITY)];
+    while let Some((node, parent)) = nodes.pop() {
+        // Mutant (`mutant_image_vector_group_transform_ignored`): inspect paths in local coordinates.
+        let transform = if node.has_tag_name("group")
+            && !cfg!(mutant = "mutant_image_vector_group_transform_ignored")
         {
-            number(node, "strokeWidth", 0.0) / 2.0
+            parent * group_transform(node)
         } else {
-            0.0
+            parent
         };
-        if (fill || stroke > 0.0)
-            && let Some(data) = node.attribute((ANDROID, "pathData"))
-            && let Ok(mut path) = BezPath::from_svg(data)
-        {
-            path.apply_affine(transform);
-            let [xx, yx, xy, yy, _, _] = transform.as_coeffs();
-            let bounds = path
-                .bounding_box()
-                .inflate(stroke * xx.hypot(xy), stroke * yx.hypot(yy));
-            return bounds.x0 < safe.x0
+        if node.has_tag_name("path")
+            && let Some(bounds) = path_bounds(node, transform)
+            && (bounds.x0 < safe.x0
                 || bounds.y0 < safe.y0
                 || bounds.x1 > safe.x1
-                || bounds.y1 > safe.y1;
+                || bounds.y1 > safe.y1)
+        {
+            return true;
         }
+        nodes.extend(
+            node.children()
+                .filter(Node::is_element)
+                .map(|child| (child, transform)),
+        );
     }
-    node.children()
-        .filter(Node::is_element)
-        .any(|child| reaches_outside(child, transform, safe))
+    false
+}
+
+fn group_transform(node: Node<'_, '_>) -> Affine {
+    let pivot = Vec2::new(number(node, "pivotX", 0.0), number(node, "pivotY", 0.0));
+    let translate = Vec2::new(
+        number(node, "translateX", 0.0),
+        number(node, "translateY", 0.0),
+    );
+    Affine::translate(translate + pivot)
+        * Affine::rotate(number(node, "rotation", 0.0).to_radians())
+        * Affine::scale_non_uniform(number(node, "scaleX", 1.0), number(node, "scaleY", 1.0))
+        * Affine::translate(-pivot)
+}
+
+fn path_bounds(node: Node<'_, '_>, transform: Affine) -> Option<Rect> {
+    let fill = number(node, "fillAlpha", 1.0) > 0.0 && color_visible(node, "fillColor");
+    let stroke = if number(node, "strokeAlpha", 1.0) > 0.0 && color_visible(node, "strokeColor") {
+        number(node, "strokeWidth", 0.0) / 2.0
+    } else {
+        0.0
+    };
+    if !fill && stroke <= 0.0 {
+        return None;
+    }
+    let mut shape = BezPath::from_svg(node.attribute((ANDROID, "pathData"))?).ok()?;
+    shape.apply_affine(transform);
+    let [xx, yx, xy, yy, _, _] = transform.as_coeffs();
+    Some(
+        shape
+            .bounding_box()
+            .inflate(stroke * xx.hypot(xy), stroke * yx.hypot(yy)),
+    )
 }
 
 fn color_visible(node: Node<'_, '_>, property: &str) -> bool {

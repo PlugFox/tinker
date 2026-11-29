@@ -138,6 +138,32 @@ max_height = 8
 }
 
 #[test]
+fn deeply_nested_vector_groups_inherit_their_outer_transform() {
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    write(
+        root,
+        "tinker.toml",
+        b"[image.check]\nadaptive_foregrounds = [\"layers/*.xml\"]\n",
+    );
+    let opens = "<group>".repeat(8192);
+    let closes = "</group>".repeat(8192);
+    let layer = |x| {
+        format!(
+            r##"<vector xmlns:android="http://schemas.android.com/apk/res/android" android:viewportWidth="100" android:viewportHeight="100">
+<group android:translateX="{x}">{opens}<path android:pathData="M40,40 L55,40 L55,55 Z" android:fillColor="#ffffff"/>{closes}</group></vector>"##
+        )
+    };
+    write(root, "layers/within.xml", layer(0).as_bytes());
+    write(root, "layers/outside.xml", layer(30).as_bytes());
+    let findings = report(&workspace, &["image", "check"], &[]);
+    assert_eq!(
+        codes(&findings, "image/adaptive-safe-zone"),
+        ["layers/outside.xml"]
+    );
+}
+
+#[test]
 fn photo_rule_distinguishes_detailed_imagery_from_flat_art() {
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
