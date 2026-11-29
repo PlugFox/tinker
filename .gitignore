@@ -1,0 +1,33 @@
+/target/
+
+# What a command writes when it runs inside this checkout: its cache and its artifacts
+# (docs/architecture.md).
+/.tinker/
+
+# Machine and editor state.
+.DS_Store
+.idea/
+*.iml
+.vscode/
+mise.local.toml
+.mise.local.toml
+
+# Keys a tool reads. Never committed, and an agent is denied reading them
+# (.claude/settings.json).
+/.env
+/.env.*
+!/.env.example
+
+# Agent configuration is shared and committed: AGENTS.md, CLAUDE.md, .claude/ and .codex/
+# (D-013). What is per machine or per person is not: local settings and memory files,
+# worktrees, sessions, logs, history and credentials.
+CLAUDE.local.md
+AGENTS.local.md
+.claude/settings.local.json
+.claude/*.local.*
+.claude/worktrees/
+.codex/*.local.*
+.codex/auth.json
+.codex/history.jsonl
+.codex/log/
+.codex/sessions/

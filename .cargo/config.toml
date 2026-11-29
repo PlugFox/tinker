@@ -1,0 +1,16 @@
+# Cargo's configuration for this repository. Everything here is a project decision; a
+# machine preference belongs in the developer's own ~/.cargo/config.toml.
+
+# A compromised crates.io account is usually noticed and yanked within hours; the window we
+# are exposed to is the one between a publish and our picking the version up. So
+# `cargo update` ignores versions younger than three days.
+#
+# What it does not do: `cargo install` ignores the setting, so it does nothing for the
+# tools mise.toml installs, and it is no defence against a crate that stayed malicious for
+# weeks. deny.toml and the lock file are the rest.
+[registry]
+global-min-publish-age = "3 days"
+
+# The binary from source, from anywhere in the tree: `cargo tinker -- --help`.
+[alias]
+tinker = ["run", "--quiet", "--package", "tinker", "--"]

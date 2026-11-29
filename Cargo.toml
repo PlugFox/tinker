@@ -1,0 +1,58 @@
+[workspace]
+resolver = "3"
+# One crate per tool domain (D-010): `tinker_core` beneath, the domains on it, the
+# frontends on top. A change to one domain rebuilds that domain and the binary, and a heavy
+# dependency (a GPU stack, a C++ encoder, a set of grammars) stays behind its own crate and
+# feature instead of slowing every build of the tree (docs/architecture.md).
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+# A floor cargo enforces, and moved together with rust-toolchain.toml (D-012): an older
+# cargo drops the `[workspace.lints.cargo]` table below with a warning instead of
+# applying it.
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/PlugFox/tinker"
+# Not published to crates.io (D-005): the binary is built from this repository or taken
+# from a release archive, so no crate name has to be reserved or kept stable.
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# Cargo's own lints. `unused_dependencies` reads what was actually linked for the targets
+# it built, where cargo-machete (CI's policy job) reads the source; the two catch
+# different lies in a manifest.
+[workspace.lints.cargo]
+unused_dependencies = "deny"
+
+[workspace.dependencies]
+# The crates of this workspace join this table with their first dependent: cargo warns
+# about an entry nothing uses, and the warning is kept on.
+
+# The command line of the binary. The typed command (D-009) will derive its arguments
+# from each command's input type, so this pin is also the CLI half of that contract.
+clap = { version = "4.6", features = ["derive"] }
+
+[profile.release]
+# A release binary is what the GitHub Action downloads and what an agent starts on every
+# MCP call: start-up and size matter there more than the build's minutes.
+lto = "thin"
+codegen-units = 1
+# Line tables only: a backtrace from a user's run is worth having, full debug info in a
+# release archive is not.
+debug = "line-tables-only"
+
+# Codecs, mesh processing and regex engines are unusably slow at opt-level 0, and the
+# tests run them on real fixtures. Dependencies are built once and never stepped through;
+# our own crates stay at 0 so a debugger still works on them.
+[profile.dev.package."*"]
+opt-level = 2

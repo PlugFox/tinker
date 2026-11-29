@@ -1,0 +1,4 @@
+# The commit hook runs rustfmt on the staged files directly (lefthook.yml), and rustfmt
+# invoked that way reads no manifest -- so the edition is stated here as well.
+edition = "2024"
+max_width = 100

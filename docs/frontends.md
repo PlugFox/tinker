@@ -1,0 +1,72 @@
+# Frontends
+
+Four ways to reach the same commands (D-004). None defines a command of its own; each is
+derived from the registry (D-009, docs/architecture.md).
+
+## CLI
+
+The binary itself: `tinker <family> <command> [args]`.
+
+- **Output** as text for people, JSON for scripts and agents, and -- for diagnostics --
+  SARIF and GitHub annotations.
+- **Exit codes** a script can branch on: success, findings, usage error, a missing
+  external program.
+- `--fix` applies safe fixes, `--diff` prints them instead, an unsafe fix is applied only
+  by name (docs/check.md).
+- A baseline file and a changed-files mode, so it can be adopted on an old repository.
+- `tinker doctor` reports the external programs and the commands they unlock.
+
+## TUI
+
+`tinker tui`, on ratatui.
+
+- Browse results by family, file and severity; read a rule's documentation; manage the
+  baseline.
+- Preview a fix as a diff and apply or skip it, one at a time.
+- **Images in the terminal** through ratatui-image (the kitty, iTerm2 and sixel graphics
+  protocols, with a block-character fallback elsewhere): an image before and after
+  optimization, a rendered shader frame, a model's density heat map.
+- A watch mode that re-runs what changed (the `notify` crate).
+- Results stream in as the worker threads finish; a long command shows progress and can
+  be cancelled.
+
+## GitHub Action
+
+The binary, prebuilt, plus a small adapter. No Docker: a Docker action is slow to start and
+runs on Linux only.
+
+- The action downloads the release archive for the runner's OS and architecture and
+  verifies its checksum; release archives exist for this reason (D-005).
+- **Results.** Workflow-command annotations are capped per step, so larger results go
+  through the Checks API or a SARIF upload to code scanning (free for public repositories).
+  A step summary in Markdown always.
+- **Fixes.** A text fix becomes a suggested change in the pull request review. A binary fix
+  -- an optimized image, a generated level of detail -- becomes a commit, which needs write
+  permission and is opt-in, or an artifact.
+- **Cache.** The content-hash cache is kept between runs with the cache action, so an
+  unchanged image is not re-encoded on every push.
+- **Shader renders** run on a software rasterizer: the runners have no GPU.
+- **Safety.** It reads files from pull requests, including from forks. Decoders are pure
+  Rust where possible, with size and allocation limits against decompression bombs; the
+  documentation shows a workflow that never runs on `pull_request_target`.
+
+## MCP server
+
+`tinker mcp`: every command is a tool for a coding agent, over stdio.
+
+- **Schemas** come from the same input and output types as the CLI (D-009).
+- **Context budget.** Dozens of tool schemas cost an agent tokens on every turn and make
+  choosing worse, and not every client loads tools lazily. Tools are grouped into
+  toolsets (`--toolsets shader,l10n,device`); a client may also use two meta-tools,
+  `list_commands` and `run`, instead of one tool per command.
+- **Safety.** Every tool carries the MCP annotations (`readOnlyHint`, `destructiveHint`,
+  `idempotentHint`) from its metadata. A writing tool runs as a dry run unless the call
+  asks otherwise, and never writes outside the workspace root (D-014).
+- **Results.** A summary in the response; anything larger written to a file and returned
+  as a path; images -- a rendered shader, a screenshot from a phone, a density heat map --
+  returned as image content, so the agent can look at them.
+- **Long operations** -- a trace capture, a screen recording -- report progress and stop
+  when cancelled, or follow a start and stop pair of tools.
+- **Feedback loop.** An agent's hook can run `check` on the files it just edited and get
+  the findings as JSON before it moves on; that is how a rule mined from an agent's
+  mistake corrects the next agent (docs/check.md).

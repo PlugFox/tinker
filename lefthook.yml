@@ -1,0 +1,26 @@
+# The commit hook: seconds, and only the staged files. It is not the gate -- CI is
+# (.github/workflows/ci.yml). `lefthook install` once per clone; `LEFTHOOK=0 git commit`
+# skips it for a commit that is deliberately half-done.
+
+pre-commit:
+  parallel: true
+  jobs:
+    # A token never enters history: once committed, removing it means rewriting history.
+    - name: secrets
+      run: gitleaks git --staged --pre-commit --no-banner --redact
+
+    # Exceptions are _typos.toml. A binary named on the command line is scanned whatever
+    # its content, so the first binary fixture brings an exclude list here (docs/debt.md).
+    - name: typos
+      run: typos {staged_files}
+
+    # `rustfmt` and not `cargo fmt`: cargo fmt checks every crate whatever paths follow
+    # `--`, so an unformatted file nobody staged would block the commit -- a nuisance alone
+    # and a wall when several agents edit the tree at once.
+    - name: fmt
+      glob: "*.rs"
+      run: rustfmt --check {staged_files}
+
+output:
+  - failure
+  - execution_info

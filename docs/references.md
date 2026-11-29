@@ -1,0 +1,100 @@
+# References
+
+The projects tinker depends on, ports from or runs, what each is for, and how it may be
+used (D-011). Licences are as known when an entry was written; the import of each one
+re-checks it, and deny.toml enforces the dependency half.
+
+How a project may be used:
+
+- **depend** -- a crate in the dependency graph;
+- **port** -- code copied and adapted, its notice kept in the ported file's header;
+- **idea** -- the design is borrowed, no code;
+- **run** -- an external program, found on the machine (D-015); always the case for a
+  copyleft or proprietary tool.
+
+## Core and frontends
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| clap | MIT OR Apache-2.0 | depend | the CLI, derived from each command's input |
+| serde, schemars | MIT OR Apache-2.0 / MIT | depend | outputs as JSON, schemas for MCP |
+| rayon | MIT OR Apache-2.0 | depend | the CPU pool |
+| tokio | MIT | depend | I/O: VM Service, adb, MCP, processes |
+| ignore | Unlicense OR MIT | depend | the parallel, gitignore-aware walk |
+| blake3 | CC0-1.0 OR Apache-2.0 | depend | content hashes of the cache |
+| insta | Apache-2.0 | depend (dev) | snapshot tests |
+| ratatui, ratatui-image | MIT | depend | the TUI and images in the terminal |
+| rmcp (the Rust MCP SDK) | check at import | depend | the MCP server |
+| dist | MIT OR Apache-2.0 | run | release archives for the Action |
+
+## check
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| tree-sitter and its grammars | MIT | depend | syntax trees for every language |
+| ast-grep (`ast-grep-core`) | MIT | depend | pattern rules and their YAML format |
+| Ruff | MIT | idea | safe and unsafe fixes, preview rules, checks against real repositories |
+| oxc, Biome | MIT / MIT OR Apache-2.0 | idea | fast multi-language linting in Rust |
+| zizmor | MIT | port or depend | GitHub Actions security rules |
+| actionlint | MIT | run | GitHub workflow checks |
+| SARIF 2.1.0 | OASIS standard | format | reading other linters, writing for code scanning |
+
+## shader
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| naga | MIT OR Apache-2.0 | depend | parsing, validation, translation between shading languages |
+| wgpu | MIT OR Apache-2.0 | depend | headless render tests |
+| impellerc (Flutter engine) | BSD-3-Clause | run | compiling Flutter fragment shaders for every target |
+| glslang | BSD-3-Clause and others | run | reference GLSL validation |
+| Mali Offline Compiler (Arm) | proprietary, free of charge | run | static cost per GPU |
+| tree-sitter-glsl | MIT | depend | reading uniform declarations, pattern rules |
+
+## svg and image
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| usvg, resvg | Apache-2.0 OR MIT | depend | normalizing and rasterizing SVG |
+| image, image-webp | MIT OR Apache-2.0 | depend | decoding and encoding raster formats |
+| oxipng | MIT | depend | lossless PNG optimization |
+| kamadak-exif | BSD-2-Clause | depend | reading EXIF |
+| image_hasher | MIT OR Apache-2.0 | depend | perceptual duplicates |
+| lcms2 | MIT | depend | colour profiles |
+| libimagequant, pngquant | GPL-3.0 | run | lossy PNG quantization, never linked |
+| libwebp | BSD-3-Clause | depend, optional | lossy WebP |
+| etagere, guillotiere | MIT OR Apache-2.0 | depend | atlas packing |
+| Basis Universal (`basis-universal` crate) | Apache-2.0 | depend | UASTC and ETC1S texture encoding |
+| ktx2 | Apache-2.0 OR MIT | depend | the KTX2 container |
+| ttf-parser | MIT OR Apache-2.0 | depend | text widths of badges |
+| Shields.io badge style | CC0-1.0 | idea | the look of badges |
+
+## gltf
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| gltf | MIT OR Apache-2.0 | depend | reading glTF and GLB |
+| Khronos glTF-Validator | Apache-2.0 | run or port | validity of a model |
+| glTF Transform | MIT | port | pruning, deduplication, simplification, compression |
+| meshoptimizer (`meshopt` crate) | MIT | depend | simplification, levels of detail, vertex cache order |
+
+## regex and coverage
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| eslint-plugin-regexp | MIT | port | regular expression rules |
+| recheck | MIT | port | ReDoS analysis |
+| regex-syntax | MIT OR Apache-2.0 | depend | parsing Rust's flavour |
+| regress | MIT OR Apache-2.0 | depend | parsing the ECMAScript flavour |
+| lcov, Cobertura, Istanbul formats | -- | format | reading coverage reports |
+
+## l10n, flutter, device, profile
+
+| Project | Licence | Use | For |
+|---|---|---|---|
+| ARB format, ICU MessageFormat | -- | format | localization files and messages |
+| Dart VM Service protocol | BSD-3-Clause | format | attaching to a running Flutter app |
+| adb_client | check at import | depend | the adb server protocol in Rust |
+| Android platform tools (`adb`) | Apache-2.0 | run | Android devices |
+| Xcode `simctl`, `devicectl` | proprietary | run | iOS simulators and devices |
+| Perfetto `trace_processor` | Apache-2.0 | run | Perfetto and Chrome traces |
+| Tracy `tracy-csvexport`, `tracy-capture` | BSD-3-Clause | run | Tracy captures |

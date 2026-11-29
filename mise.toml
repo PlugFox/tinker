@@ -1,0 +1,13 @@
+# Tools this repository needs that are not Rust crates; Rust itself is rustup's
+# (rust-toolchain.toml). `mise trust && mise install` once per clone.
+#
+# A pin names its backend (`aqua:owner/repo`, `github:owner/repo`) rather than mise's
+# shortname, so what a version resolves to is recorded here and not in the registry of
+# the day. CI's policy job installs exactly this list (.github/workflows/ci.yml).
+
+[tools]
+"aqua:EmbarkStudios/cargo-deny" = "0.22.0"   # licences, bans, sources, advisories (deny.toml)
+"aqua:crate-ci/typos" = "1.52.2"             # the docs are the agents' memory; a typo is a wrong memory
+"github:bnjbvr/cargo-machete" = "0.10.1"     # a dependency nothing uses rots in the manifest
+"aqua:evilmartians/lefthook" = "2.2.2"       # the commit hook (lefthook.yml)
+"aqua:gitleaks/gitleaks" = "8.30.1"          # a token never enters history

@@ -1,0 +1,6 @@
+# The exceptions of typos: each entry is a word this repository means, with why.
+# Everything else it flags is a typo to fix, in code and docs alike -- the docs are the
+# agents' memory, and a typo in one is a wrong memory.
+
+[default.extend-words]
+ratatui = "ratatui"  # the terminal UI library of the TUI (D-004), not a misspelt dish

@@ -1,0 +1,3 @@
+# LF in the repository and in every checkout, whatever the host's core.autocrlf.
+# Binary fixtures get their own lines when the first one lands (docs/debt.md, O-7).
+* text=auto eol=lf

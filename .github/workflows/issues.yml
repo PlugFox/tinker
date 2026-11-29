@@ -1,0 +1,48 @@
+# Every new issue goes onto the project board, in Backlog (D-007).
+#
+# GITHUB_TOKEN cannot reach a user's project, so the job reads the repository secret
+# ADD_TO_PROJECT_TOKEN: a classic token with the `project` scope, or a fine-grained one with
+# read and write access to projects. Without the secret the job skips with a notice rather
+# than failing on every issue.
+#
+# Backlog and not Ready: an issue becomes work only when someone moves it. The repository is
+# public, so an issue opened by anyone lands in Backlog as well.
+name: issues
+
+on:
+  issues:
+    types: [opened, transferred]
+
+permissions: {}
+
+jobs:
+  board:
+    name: add to the board
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.ADD_TO_PROJECT_TOKEN }}
+      ISSUE_ID: ${{ github.event.issue.node_id }}
+      # The board, its Status field and that field's Backlog option. Not secrets: node ids.
+      PROJECT_ID: PVT_kwHOAHcY-M4Bs2br
+      STATUS_FIELD_ID: PVTSSF_lAHOAHcY-M4Bs2brzhrClc4
+      BACKLOG_OPTION_ID: 6f67ed3b
+    steps:
+      - name: Add the issue and set its status to Backlog
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::ADD_TO_PROJECT_TOKEN is not set; the issue was not added to the board"
+            exit 0
+          fi
+          # Adding an issue that is already on the board returns its existing item.
+          item=$(gh api graphql \
+            -f query='mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: {projectId: $p, contentId: $c}) { item { id } } }' \
+            -f p="$PROJECT_ID" -f c="$ISSUE_ID" \
+            --jq .data.addProjectV2ItemById.item.id)
+          gh api graphql \
+            -f query='mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) { updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f, value: {singleSelectOptionId: $o}}) { projectV2Item { id } } }' \
+            -f p="$PROJECT_ID" -f i="$item" -f f="$STATUS_FIELD_ID" -f o="$BACKLOG_OPTION_ID" \
+            --silent
+          echo "added as $item, in Backlog"
