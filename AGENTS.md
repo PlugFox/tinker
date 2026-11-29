@@ -29,6 +29,7 @@ docs/ and upcoming work in GitHub issues.
 | [docs/commands.md](docs/commands.md) | the command families and what each is meant to do |
 | [docs/check.md](docs/check.md) | the `check` family: rules, cross-file invariants, baselines, fixes |
 | [docs/frontends.md](docs/frontends.md) | the CLI, the TUI, the GitHub Action and the MCP server |
+| [docs/releases.md](docs/releases.md) | version tags, release archives and their checksum format |
 | [docs/decisions.md](docs/decisions.md) | every decision and why, and the open questions |
 | [docs/references.md](docs/references.md) | the projects tinker depends on, ports from or runs, with licences |
 | [docs/debt.md](docs/debt.md) | what is knowingly owed |

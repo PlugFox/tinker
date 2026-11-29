@@ -13,6 +13,9 @@ publish.workspace = true
 [package.metadata.tinker]
 layer = "bin"
 
+[package.metadata.dist]
+dist = true
+
 [features]
 default = ["mcp", "svg"]
 mcp = ["dep:clap", "dep:tinker_mcp"]

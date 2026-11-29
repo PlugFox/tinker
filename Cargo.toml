@@ -91,6 +91,9 @@ codegen-units = 1
 # release archive is not.
 debug = "line-tables-only"
 
+[profile.dist]
+inherits = "release"
+
 # Codecs, mesh processing and regex engines are unusably slow at opt-level 0, and the
 # tests run them on real fixtures. Dependencies are built once and never stepped through, so
 # their debug info is not worth its link time either: every test binary links them again. Our
