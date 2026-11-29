@@ -254,9 +254,8 @@ fn select_scope(
 fn collect(ctx: &Ctx, scope: &Scope, report: &mut Report, progress: bool) -> Result<(), Error> {
     let checkers = ctx.checkers();
     // Mutant (`mutant_check_skips_the_last_checker`): leave the last checker out.
-    let count = checkers.len().saturating_sub(usize::from(cfg!(
-        mutant = "mutant_check_skips_the_last_checker"
-    )));
+    let skip_last = cfg!(mutant = "mutant_check_skips_the_last_checker");
+    let count = checkers.len().saturating_sub(usize::from(skip_last));
     for (index, checker) in checkers.iter().take(count).enumerate() {
         ctx.execution().check()?;
         let name = checker.meta().path.join(" ");
