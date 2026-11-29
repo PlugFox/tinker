@@ -32,6 +32,10 @@ pub const GROUPS: &[Group] = &[
         about: "SVG files: checks and conversions",
     },
     Group {
+        path: &["shader"],
+        about: "Fragment shaders and their Flutter bindings",
+    },
+    Group {
         path: &["python"],
         about: "Python source tools",
     },

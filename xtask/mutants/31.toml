@@ -1,0 +1,31 @@
+# #31: packed uniform types, include order, and aggregate freshness.
+
+[[mutant]]
+name = "mutant_shader_uniform_sampler_shared_slots"
+breaks = "samplers advance the float slots"
+package = "tinker_shader"
+test = "flutter_slots_follow_source_order_with_separate_image_indices"
+
+[[mutant]]
+name = "mutant_shader_uniform_skip_includes"
+breaks = "the uniform layout skips declarations from included files"
+package = "tinker_shader"
+test = "flutter_slots_follow_source_order_with_separate_image_indices"
+
+[[mutant]]
+name = "mutant_shader_uniform_component_stride"
+breaks = "all components of a uniform write the same float slot"
+package = "tinker_shader"
+test = "regenerating_matches_the_committed_dart_and_has_no_changes"
+
+[[mutant]]
+name = "mutant_shader_uniform_stale_accepted"
+breaks = "the freshness checker accepts a stale generated file"
+package = "tinker_shader"
+test = "aggregate_check_follows_generated_bindings_from_the_shader_and_included_headers"
+
+[[mutant]]
+name = "mutant_shader_freshness_not_aggregated"
+breaks = "aggregate check omits generated shader bindings"
+package = "tinker_shader"
+test = "aggregate_check_follows_generated_bindings_from_the_shader_and_included_headers"

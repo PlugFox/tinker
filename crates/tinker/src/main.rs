@@ -11,6 +11,8 @@ pub(crate) fn registry() -> Registry {
     tinker_l10n::register(&mut registry);
     #[cfg(feature = "lint")]
     tinker_lint::register(&mut registry);
+    #[cfg(feature = "shader")]
+    tinker_shader::register(&mut registry);
     #[cfg(feature = "svg")]
     tinker_svg::register(&mut registry);
     registry

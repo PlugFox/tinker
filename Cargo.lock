@@ -1575,6 +1575,7 @@ dependencies = [
  "tinker_l10n",
  "tinker_lint",
  "tinker_mcp",
+ "tinker_shader",
  "tinker_svg",
 ]
 
@@ -1662,6 +1663,22 @@ dependencies = [
  "tempfile",
  "tinker_core",
  "tokio",
+]
+
+[[package]]
+name = "tinker_shader"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "datatest-stable",
+ "insta",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tinker_core",
+ "tinker_syntax",
+ "tinker_testkit",
 ]
 
 [[package]]

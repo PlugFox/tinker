@@ -17,11 +17,12 @@ layer = "bin"
 dist = true
 
 [features]
-default = ["action", "l10n", "lint", "mcp", "svg"]
+default = ["action", "l10n", "lint", "mcp", "shader", "svg"]
 action = ["dep:clap", "dep:tinker_action"]
 l10n = ["dep:tinker_l10n"]
 lint = ["dep:tinker_lint"]
 mcp = ["dep:clap", "dep:tinker_mcp"]
+shader = ["dep:tinker_shader"]
 svg = ["dep:tinker_svg"]
 
 [[bin]]
@@ -35,6 +36,7 @@ tinker_core = { path = "../tinker_core" }
 tinker_l10n = { path = "../tinker_l10n", optional = true }
 tinker_lint = { path = "../tinker_lint", optional = true }
 tinker_mcp = { workspace = true, optional = true }
+tinker_shader = { path = "../tinker_shader", optional = true }
 tinker_svg = { path = "../tinker_svg", optional = true }
 
 [lints]

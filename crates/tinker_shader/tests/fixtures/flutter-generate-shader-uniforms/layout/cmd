@@ -1,0 +1,1 @@
+flutter generate shader-uniforms assets/paint.frag -o lib/paint_uniforms.dart
