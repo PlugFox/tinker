@@ -277,10 +277,10 @@ fn rewrite_primitive(
         let attributes = object
             .get_mut("attributes")
             .expect("glTF primitive attributes");
-        remap_streams(asset, attributes, &inverse, &mut generated)?;
+        remap_streams(asset, attributes, part.vertices, &inverse, &mut generated)?;
         if let Some(targets) = object.get_mut("targets").and_then(Value::as_array_mut) {
             for target in targets {
-                remap_streams(asset, target, &inverse, &mut generated)?;
+                remap_streams(asset, target, part.vertices, &inverse, &mut generated)?;
             }
         }
     }
@@ -324,6 +324,7 @@ fn improve_cache(indices: &mut Vec<u32>, vertices: usize) -> Result<(), Error> {
 fn remap_streams(
     asset: &mut Asset<'_>,
     streams: &mut Value,
+    vertices: usize,
     inverse: &[usize],
     generated: &mut HashMap<usize, usize>,
 ) -> Result<(), Error> {
@@ -333,7 +334,14 @@ fn remap_streams(
         let new = if let Some(&new) = generated.get(&id) {
             new
         } else {
-            let new = write_stream(asset, id, inverse, name == "POSITION")?;
+            let accessor = asset.accessor(id)?;
+            if accessor.count() != vertices {
+                return Err(Error::Failed(format!(
+                    "glTF vertex attribute accessor {id} has {} elements, expected {vertices}",
+                    accessor.count(),
+                )));
+            }
+            let new = write_stream(asset, accessor, inverse, name == "POSITION")?;
             generated.insert(id, new);
             new
         };
@@ -344,17 +352,15 @@ fn remap_streams(
 
 fn write_stream(
     asset: &mut Asset<'_>,
-    id: usize,
+    accessor: gltf::Accessor<'_>,
     inverse: &[usize],
     position: bool,
 ) -> Result<usize, Error> {
+    let id = accessor.index();
     let mut object = asset.root["accessors"][id].clone();
     let layout = Layout::new(&object)
         .ok_or_else(|| Error::Failed(format!("invalid glTF accessor layout at {id}")))?;
-    let elements = asset
-        .model
-        .accessor_elements(asset.accessor(id)?)?
-        .collect::<Vec<_>>();
+    let elements = asset.model.accessor_elements(accessor)?.collect::<Vec<_>>();
     let stride = layout.size.next_multiple_of(4);
     let mut bytes = vec![0; inverse.len() * stride];
     for (row, &old) in bytes.chunks_exact_mut(stride).zip(inverse) {

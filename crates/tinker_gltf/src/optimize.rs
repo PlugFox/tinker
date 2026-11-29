@@ -190,6 +190,11 @@ impl Command for GltfSimplify {
             output.results.push(result);
             output.changes.0.extend(change);
         }
+        // Keep the original mesh available until all separate assets have been written.
+        output
+            .changes
+            .0
+            .sort_by_key(|change| matches!(change, Change::ReplaceIfUnchanged { .. }));
         Ok(output)
     }
 }

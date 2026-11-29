@@ -162,20 +162,35 @@ fn pruning_keeps_scene_animation_and_skin_references() {
     object["nodes"] = json!([
         {"mesh": 0, "skin": 1},
         {"name": "Unused"},
-        {"name": "Joint"}
+        {"name": "Joint"},
+        {"name": "Animated"},
+        {"name": "Animated parent", "children": [3]}
     ]);
     object["skins"] = json!([{"joints": [1]}, {"joints": [2], "skeleton": 2}]);
+    object["animations"] = json!([{
+        "channels": [{"sampler": 0, "target": {"node": 3, "path": "translation"}}],
+        "samplers": [{"input": 3, "output": 4}]
+    }]);
+    object["accessors"].as_array_mut().unwrap().extend([
+        json!({"componentType": 5126, "count": 1, "type": "SCALAR", "min": [0], "max": [0]}),
+        json!({"componentType": 5126, "count": 1, "type": "VEC3"}),
+    ]);
     object["scenes"][0]["name"] = json!("Scene");
     object["extras"] = json!({"source": "synthetic"});
     write(&ctx, "mesh.gltf", &object);
     let result = prune_and_apply(&ctx, "mesh.gltf");
     assert!(result.results[0].objects_removed >= 2);
     let model = load_test(&ctx, "mesh.gltf");
-    assert_eq!(model.json["nodes"].as_array().unwrap().len(), 2);
+    assert_eq!(model.json["nodes"].as_array().unwrap().len(), 4);
     assert_eq!(model.json["nodes"][0]["skin"], 0);
     assert_eq!(model.json["skins"][0]["joints"], json!([1]));
     assert_eq!(model.json["skins"][0]["skeleton"], 1);
     assert_eq!(model.json["nodes"][1]["name"], "Joint");
+    assert_eq!(model.json["nodes"][3]["children"], json!([2]));
+    assert_eq!(
+        model.json["animations"][0]["channels"][0]["target"]["node"],
+        2
+    );
     assert_eq!(model.json["extras"]["source"], "synthetic");
 }
 
@@ -403,27 +418,199 @@ fn unknown_extensions_and_existing_outputs_are_refused() {
 }
 
 #[test]
+fn standalone_glb_embeds_external_buffers_and_images() {
+    let (_directory, ctx) = workspace();
+    let mut object = grid(true);
+    let buffer = STANDARD
+        .decode(
+            object["buffers"][0]["uri"]
+                .as_str()
+                .unwrap()
+                .split_once(',')
+                .unwrap()
+                .1,
+        )
+        .unwrap();
+    let png = STANDARD.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j8X8AAAAASUVORK5CYII=").unwrap();
+    object["buffers"][0]["uri"] = json!("mesh%20data.bin");
+    object["images"] = json!([{"uri": "mesh%20texture.png"}]);
+    object["textures"] = json!([{"source": 0}]);
+    object["materials"] = json!([{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]);
+    object["meshes"][0]["primitives"][0]["material"] = json!(0);
+    let mesh_data = ctx.root().join("mesh data.bin");
+    let texture = ctx.root().join("mesh texture.png");
+    fs::write(&mesh_data, &buffer).unwrap();
+    fs::write(&texture, &png).unwrap();
+    fs::create_dir(ctx.root().join("build")).unwrap();
+    write(&ctx, "mesh.gltf", &object);
+    let output = GltfPrune
+        .run(
+            &ctx,
+            PruneInput {
+                path: "mesh.gltf".into(),
+                output: Some("build/mesh.glb".into()),
+            },
+        )
+        .unwrap();
+    changes::apply(&output.changes, &ctx).unwrap();
+    assert_eq!(fs::read(&mesh_data).unwrap(), buffer);
+    assert_eq!(fs::read(&texture).unwrap(), png);
+    fs::remove_file(mesh_data).unwrap();
+    fs::remove_file(texture).unwrap();
+    let standalone = load_test(&ctx, "build/mesh.glb");
+    let image = standalone.document.images().next().unwrap();
+    let gltf::image::Source::View { view, mime_type } = image.source() else {
+        panic!("standalone image is not embedded")
+    };
+    assert_eq!(mime_type, "image/png");
+    assert_eq!(standalone.view_bytes(view).unwrap(), png);
+    assert_eq!(ordered_triangles(&standalone).len(), 128);
+}
+
+#[test]
+fn primary_replacements_check_the_source_before_any_lod_is_written() {
+    let (_directory, ctx) = workspace();
+    write(&ctx, "mesh.gltf", &grid(false));
+    let output = GltfSimplify
+        .run(
+            &ctx,
+            SimplifyInput {
+                triangles: Some(64),
+                lod: vec![32],
+                allow_unsafe: true,
+                ..simplify_input("mesh.gltf")
+            },
+        )
+        .unwrap();
+    assert!(matches!(
+        output.changes.0.as_slice(),
+        [Change::Create { .. }, Change::ReplaceIfUnchanged { .. }]
+    ));
+    let source = ctx.root().join("mesh.gltf");
+    fs::write(&source, "newer contents").unwrap();
+    let error = changes::apply(&output.changes, &ctx).unwrap_err();
+    assert!(error.to_string().contains("changed since planning"));
+    assert_eq!(fs::read_to_string(source).unwrap(), "newer contents");
+    assert!(!ctx.root().join("mesh.lod-32.glb").exists());
+}
+
+#[test]
+fn unused_buffer_ranges_are_removed_without_touching_external_files() {
+    let (_directory, ctx) = workspace();
+    let mut object = grid(false);
+    let mut buffer = STANDARD
+        .decode(
+            object["buffers"][0]["uri"]
+                .as_str()
+                .unwrap()
+                .split_once(',')
+                .unwrap()
+                .1,
+        )
+        .unwrap();
+    let used = buffer.len();
+    buffer.extend_from_slice(b"unused region");
+    object["meshes"][0]["primitives"][0]["mode"] = json!(5);
+    object["buffers"] = json!([
+        {"uri": "sidecar.bin", "byteLength": buffer.len(), "name": "Geometry"},
+        {"uri": "data:application/octet-stream;base64,AQIDBA==", "byteLength": 4}
+    ]);
+    let path = ctx.root().join("sidecar.bin");
+    fs::write(&path, &buffer).unwrap();
+    write(&ctx, "mesh.gltf", &object);
+    assert!(prune_and_apply(&ctx, "mesh.gltf").results[0].changed);
+    let model = load_test(&ctx, "mesh.gltf");
+    assert_eq!(model.buffers, [buffer[..used].to_vec()]);
+    assert_eq!(model.json["buffers"][0]["name"], "Geometry");
+    assert_eq!(fs::read(path).unwrap(), buffer);
+    assert!(!prune(&ctx, "mesh.gltf").results[0].changed);
+}
+
+#[test]
+fn remapping_checks_stream_lengths_before_expanding_implicit_zeroes() {
+    let (_directory, ctx) = workspace();
+    let mut object = grid(true);
+    object["accessors"][1] = json!({"count": u32::MAX, "componentType": 5126, "type": "VEC2"});
+    write(&ctx, "mesh.gltf", &object);
+    let error = GltfPrune
+        .run(
+            &ctx,
+            PruneInput {
+                path: "mesh.gltf".into(),
+                output: None,
+            },
+        )
+        .unwrap_err();
+    assert!(error.to_string().contains("expected 81"), "{error}");
+}
+
+fn transform(ctx: &Ctx, operation: &str, input: &str, output: &str, args: &[&str]) {
+    let program = std::env::var_os("GLTF_TRANSFORM").unwrap_or_else(|| "gltf-transform".into());
+    let output = Process::new(&program)
+        .current_dir(ctx.root())
+        .args([operation, input, output])
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+#[ignore = "requires the independent glTF Transform CLI"]
+fn gltf_transform_agrees_on_removing_unused_objects_and_merging_duplicates() {
+    let (_directory, ctx) = workspace();
+    let mut object = grid(true);
+    object["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name": "Unused"}));
+    object["materials"] = json!([
+        {"pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.25, 0.25, 1.0]}},
+        {"pbrMetallicRoughness": {"baseColorFactor": [0.5, 0.25, 0.25, 1.0]}}
+    ]);
+    let mut duplicate = object["meshes"][0]["primitives"][0].clone();
+    duplicate["material"] = json!(1);
+    duplicate["attributes"]["POSITION"] = json!(3);
+    object["meshes"][0]["primitives"][0]["material"] = json!(0);
+    object["meshes"][0]["primitives"]
+        .as_array_mut()
+        .unwrap()
+        .push(duplicate);
+    let position = object["accessors"][0].clone();
+    object["accessors"].as_array_mut().unwrap().push(position);
+    write(&ctx, "mesh.gltf", &object);
+
+    transform(&ctx, "dedup", "mesh.gltf", "dedup.glb", &[]);
+    transform(
+        &ctx,
+        "prune",
+        "dedup.glb",
+        "reference.glb",
+        &["--keep-attributes", "true"],
+    );
+    prune_and_apply(&ctx, "mesh.gltf");
+    let expected = load_test(&ctx, "reference.glb");
+    let actual = load_test(&ctx, "mesh.gltf");
+    for collection in ["nodes", "materials", "accessors"] {
+        let size = |model: &Model| model.json[collection].as_array().unwrap().len();
+        assert_eq!(size(&actual), size(&expected), "{collection}");
+    }
+}
+
+#[test]
 #[ignore = "requires the independent glTF Transform CLI"]
 fn gltf_transform_agrees_on_reorder_and_planar_simplification() {
     let (_directory, ctx) = workspace();
-    let program = std::env::var_os("GLTF_TRANSFORM").unwrap_or_else(|| "gltf-transform".into());
     write(&ctx, "mesh.gltf", &grid(true));
-    let reference = |operation: &str, output: &str, args: &[&str]| {
-        let command = Process::new(&program)
-            .current_dir(ctx.root())
-            .args([operation, "mesh.gltf", output])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            command.status.success(),
-            "{}",
-            String::from_utf8_lossy(&command.stderr)
-        );
-    };
-    reference("reorder", "reference-reorder.glb", &[]);
-    reference(
+    transform(&ctx, "reorder", "mesh.gltf", "reference-reorder.glb", &[]);
+    transform(
+        &ctx,
         "simplify",
+        "mesh.gltf",
         "reference-simplify.glb",
         &["--ratio", "0.5", "--error", "0.01"],
     );

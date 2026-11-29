@@ -145,16 +145,8 @@ impl<'a> Asset<'a> {
         let roles = references::accessor_roles(&self.root);
         let mut groups = HashMap::<Value, Vec<usize>>::new();
         for (id, accessor) in accessors.iter().enumerate() {
-            let Some(layout) = Layout::new(accessor) else {
-                return Err(Error::Failed(format!(
-                    "invalid glTF accessor layout at {id}"
-                )));
-            };
             // Vertex, index and generic data may require different storage classes.
             let view = index(&accessor["bufferView"]).map(|index| &self.root["bufferViews"][index]);
-            let stride = view
-                .and_then(|view| index(&view["byteStride"]))
-                .unwrap_or(layout.size);
             let target = view.map_or(Value::Null, |view| view["target"].clone());
             let mut view_metadata = view.and_then(Value::as_object).cloned().unwrap_or_default();
             for key in ["buffer", "byteOffset", "byteLength", "byteStride", "target"] {
@@ -168,20 +160,16 @@ impl<'a> Asset<'a> {
                 fields.remove("sparse");
             }
             groups
-                .entry(json!([
-                    properties,
-                    target,
-                    stride,
-                    view_metadata,
-                    roles[id]
-                ]))
+                .entry(json!([properties, target, view_metadata, roles[id]]))
                 .or_default()
                 .push(id);
         }
         let mut mapping: Vec<_> = (0..accessors.len()).collect();
         for group in groups.values().filter(|group| group.len() > 1) {
             let first = &accessors[group[0]];
-            let layout = Layout::new(first).expect("layout checked above");
+            let layout = Layout::new(first).ok_or_else(|| {
+                Error::Failed(format!("invalid glTF accessor layout at {}", group[0]))
+            })?;
             // Chunked backing may be sparse enough that reading every declared zero is costly.
             if index(&first["count"])
                 .unwrap_or_default()
