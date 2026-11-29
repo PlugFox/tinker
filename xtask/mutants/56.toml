@@ -20,6 +20,12 @@ package = "xtask"
 test = "mutants::tests::a_build_failure_is_not_red"
 
 [[mutant]]
+name = "mutant_xtask_unlisted_test_allowed"
+breaks = "a named test may be absent from the baseline or mutant build"
+package = "xtask"
+test = "mutants::tests::the_named_test_must_exist_in_the_built_tests"
+
+[[mutant]]
 name = "mutant_xtask_disk_full_unnamed"
 breaks = "a build that failed on a full disk is called a broken mutant"
 package = "xtask"

@@ -10,7 +10,8 @@
 //!
 //! 1. builds the package's tests (`cargo test -p <package> --no-run`), which must succeed: a
 //!    mutant that merely breaks the build is not red, it is broken;
-//! 2. runs the check, which must pass without the cfg and fail with it.
+//! 2. runs the check, which must pass without the cfg and fail with it. A named test must be
+//!    listed in both builds. An ignored test selected by name still runs.
 //!
 //! Each mutant builds in a target directory of its own, `target/mutants/<name>`, so the changed
 //! `RUSTFLAGS` do not invalidate the main cache; the unmutated steps share
@@ -492,21 +493,48 @@ fn builds(mutant: &Mutant, mutated: bool) -> Result<Option<bool>, String> {
     Ok((!ran.success).then(|| disk_full_line(&ran.stderr).is_some()))
 }
 
+fn require_listed_test(listing: &str, test: &str) -> Result<(), String> {
+    // Mutant (`mutant_xtask_unlisted_test_allowed`): an absent test is allowed.
+    if cfg!(mutant = "mutant_xtask_unlisted_test_allowed")
+        || listing
+            .lines()
+            .any(|line| line.strip_suffix(": test") == Some(test))
+    {
+        return Ok(());
+    }
+    Err(format!(
+        "the test {test:?} was not found in the built tests"
+    ))
+}
+
 fn check_passes(mutant: &Mutant, mutated: bool) -> Result<bool, String> {
     let ran = match &mutant.check {
-        Check::Test(test) => cargo(
-            mutant,
-            mutated,
-            &[
+        Check::Test(test) => {
+            let args = [
                 "test",
                 "--package",
                 &mutant.package,
                 "--locked",
+                "--tests",
                 "--",
                 test,
                 "--exact",
-            ],
-        ),
+                "--include-ignored",
+            ];
+            let listing = command(mutant, mutated, &args)?
+                .arg("--list")
+                .output()
+                .map_err(|e| format!("cannot list tests for {}: {e}", mutant.name))?;
+            if !listing.status.success() {
+                return Err(format!(
+                    "cannot list tests for {}: {}",
+                    mutant.name,
+                    String::from_utf8_lossy(&listing.stderr).trim()
+                ));
+            }
+            require_listed_test(&String::from_utf8_lossy(&listing.stdout), test)?;
+            cargo(mutant, mutated, &args)
+        }
         Check::Cargo(args) => {
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
             cargo(mutant, mutated, &args)
@@ -663,6 +691,21 @@ mod tests {
             judge(Step::Green, Step::Unbuilt { disk_full: false }),
             Outcome::BuildFailed { disk_full: false }
         );
+    }
+
+    #[test]
+    fn the_named_test_must_exist_in_the_built_tests() {
+        let name = "module::tests::the_named_check";
+        let present = format!("{name}: test\n\n1 test, 0 benchmarks\n");
+        assert!(require_listed_test(&present, name).is_ok());
+        for absent in [
+            "0 tests, 0 benchmarks\n",
+            "module::tests::the_named_check_other: test\n",
+            "module::tests::the_named_check: benchmark\n",
+        ] {
+            let err = require_listed_test(absent, name).unwrap_err();
+            assert!(err.contains(name), "{err}");
+        }
     }
 
     #[test]
