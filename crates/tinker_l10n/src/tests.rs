@@ -159,3 +159,80 @@ fn malformed_arb_and_duplicate_keys_are_reported() {
             .contains("duplicate ARB key")
     );
 }
+
+#[test]
+fn dart_widget_positions_are_checked_by_both_entry_points() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path();
+    write(
+        root,
+        "lib/view.dart",
+        r"Widget build(BuildContext context) => Column(children: [
+  const Text('Café'),
+  SelectableText(context.l10n.help),
+  Text('$total'),
+  const Tooltip(message: 'A tip'),
+  InputDecoration(labelText: 'Email', hintText: '   '),
+  Text(on ? 'Ready' : context.l10n.loading),
+  Image.asset('assets/logo.png', key: ValueKey('logo'), semanticLabel: 'Company logo'),
+  Builder(builder: (context) { debugPrint('Widget built'); return const SizedBox(); }),
+]);",
+    );
+    write(
+        root,
+        "test/view_test.dart",
+        "final sample = Text('Example');",
+    );
+    write(
+        root,
+        "lib/samples_test.dart",
+        "final sample = Text('Example');",
+    );
+    write(
+        root,
+        "lib/generated/stubs.dart",
+        "final sample = Text('Example');",
+    );
+    let outcome = run(root, "flutter l10n check . --format json");
+    assert_eq!(outcome.exit, Exit::Success, "{outcome}");
+    assert_eq!(run(root, "check . --format json"), outcome);
+    let findings = diagnostics(&outcome);
+    assert_eq!(findings.len(), 5, "{findings:?}");
+    assert!(
+        findings
+            .iter()
+            .all(|item| item["code"] == "l10n/hardcoded-string"
+                && item["location"]["path"] == "lib/view.dart")
+    );
+    assert_eq!(
+        findings[0]["location"]["span"],
+        serde_json::json!({
+            "start": {"line": 2, "column": 14}, "end": {"line": 2, "column": 20}
+        })
+    );
+    assert_eq!(findings[1]["location"]["span"]["start"]["line"], 5);
+}
+
+#[test]
+fn dart_suppressions_require_a_reason() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path();
+    write(
+        root,
+        "lib/view.dart",
+        r"final widgets = [
+  // tinker:ignore l10n/hardcoded-string -- A name whose spelling is fixed
+  Text('Example'),
+  Text('Keep this language'), // tinker:ignore l10n/hardcoded-string -- Language sample
+  // tinker:ignore l10n/hardcoded-string --
+  Text('Please continue'),
+];",
+    );
+    let outcome = run(root, "flutter l10n check --format json");
+    assert_eq!(outcome.exit, Exit::Success, "{outcome}");
+    let findings = diagnostics(&outcome);
+    assert_eq!(findings.len(), 2, "{findings:?}");
+    assert_eq!(findings[0]["code"], "l10n/suppression");
+    assert_eq!(findings[1]["code"], "l10n/hardcoded-string");
+    assert_eq!(findings[1]["location"]["span"]["start"]["line"], 6);
+}

@@ -1,0 +1,17 @@
+[[mutant]]
+name = "mutant_l10n_visible_strings_ignored"
+crate = "tinker_l10n"
+test = "tests::dart_widget_positions_are_checked_by_both_entry_points"
+breaks = "user-visible widget strings are skipped"
+
+[[mutant]]
+name = "mutant_l10n_test_strings_included"
+crate = "tinker_l10n"
+test = "tests::dart_widget_positions_are_checked_by_both_entry_points"
+breaks = "test and generated Dart files are scanned"
+
+[[mutant]]
+name = "mutant_l10n_string_suppression_ignored"
+crate = "tinker_l10n"
+test = "tests::dart_suppressions_require_a_reason"
+breaks = "a reasoned suppression no longer hides the finding"

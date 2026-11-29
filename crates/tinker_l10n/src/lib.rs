@@ -4,6 +4,7 @@ mod arb;
 mod check;
 mod dart;
 mod icu;
+mod strings;
 
 use std::path::{Component, Path, PathBuf};
 

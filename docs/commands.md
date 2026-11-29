@@ -181,7 +181,10 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   `lib/l10n/app_en.arb`. It checks missing keys, placeholder compatibility,
   nested ICU choices and unused Dart references. The parser follows Flutter's
   apostrophe escaping option.
-- Hard-coded user-facing strings in Dart widgets, found with tree-sitter.
+- The same check locates literal widget text, labels, tooltips and accessibility strings
+  in Dart. Keys, logs, asset names and test or generated source are excluded. A line
+  comment on the argument or widget call, or immediately above it, can suppress the
+  warning with `// tinker:ignore l10n/hardcoded-string -- reason`.
 - Exchange with translators: export to CSV or XLIFF and import back; ARB formatting as a
   safe fix; pseudo-localization -- accented, lengthened strings -- to catch layouts that
   overflow before a real translation does.

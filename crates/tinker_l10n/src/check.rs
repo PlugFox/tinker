@@ -30,7 +30,12 @@ impl Command for CheckLocalization {
     };
 
     fn run(&self, ctx: &Ctx, scope: Scope) -> Result<Report, Error> {
-        run(ctx, &scope.paths)
+        let mut report = arb_report(ctx, &scope.paths)?;
+        for path in source_files(ctx, &scope.paths)? {
+            ctx.execution().check()?;
+            crate::strings::check(ctx, &mut report, &path)?;
+        }
+        Ok(report)
     }
 }
 
@@ -49,7 +54,7 @@ pub(crate) fn syntax(project: &Project) -> Syntax {
     }
 }
 
-fn run(ctx: &Ctx, paths: &[PathBuf]) -> Result<Report, Error> {
+fn arb_report(ctx: &Ctx, paths: &[PathBuf]) -> Result<Report, Error> {
     let project = Project::load(ctx)?;
     let mut report = Report::default();
     if !ctx.root().join(&project.arb_dir).is_dir() {
