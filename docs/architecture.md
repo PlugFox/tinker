@@ -193,7 +193,7 @@ and its dependencies again:
 | Binary | What | Runs by default |
 |---|---|---|
 | unit tests in `src/` | names that read as sentences | yes |
-| `tests/fixtures.rs` | `harness = false`, datatest-stable: one nextest test per folder `tests/fixtures/<command path>/<case>/`, which holds a `cmd` file (the command line after `tinker`) and the inputs; insta snapshots with explicit names of the exit code, stdout, the JSON output and the files written; generated code kept as a snapshot with its real extension (`.dart`), so the slow tier can analyze it. It also runs the contract of every command the crate registers | yes |
+| `tests/fixtures.rs` | `harness = false`, datatest-stable: one nextest test per folder `tests/fixtures/<command path>/<case>/`, which holds a `cmd` file (the command line after `tinker`) and the inputs; insta snapshots with explicit names of the exit code, stdout, the JSON output and the files written; the slow tier analyzes what a generator's cases write (`flutter analyze` on generated Dart). It also runs the contract of every command the crate registers | yes |
 | `tests/slow.rs` | `harness = false`, libtest-mimic: differential tests against the tool a command was ported from, renders, corpora. Each test is listed as ignored; the gate runs them with `--run-ignored all`, where a missing tool fails with its install hint instead of passing | no |
 
 - **The test kit** (`tinker_testkit`, a dev-only lib):
