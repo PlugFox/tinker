@@ -7,6 +7,7 @@ mod coverage;
 mod deps;
 mod fixtures;
 mod mutants;
+mod release;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -30,7 +31,10 @@ tasks:
                       must be green without it and red with it (D-022)
   mutants --list [--issue N] [NAME...]
                       print the registry, one line an entry: name, issue, package, platform or
-                      -, the check (tab-separated); builds and runs nothing";
+                      -, the check (tab-separated); builds and runs nothing
+  release-workflow [--check] [--dist PATH]
+                      generate the pinned release workflow in a temporary checkout, or compare
+                      it with the checked-in workflow";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -39,6 +43,7 @@ fn main() -> ExitCode {
         Some("coverage") => coverage::run(&args[1..]),
         Some("lint-fixtures") => fixtures::run(&args[1..]),
         Some("mutants") => mutants::run(&args[1..]),
+        Some("release-workflow") => release::run(&args[1..]),
         Some("help" | "-h" | "--help") => {
             println!("{USAGE}");
             Ok(())

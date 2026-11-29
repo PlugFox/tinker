@@ -1,0 +1,13 @@
+# #21: the release workflow's gate and pinned actions.
+
+[[mutant]]
+name = "mutant_release_plan_skips_gate"
+breaks = "release planning no longer waits for the local gate"
+package = "xtask"
+test = "release::tests::planning_waits_for_the_local_gate"
+
+[[mutant]]
+name = "mutant_release_unpinned_action_allowed"
+breaks = "external actions can use movable tags"
+package = "xtask"
+test = "release::tests::actions_use_full_commits_and_local_workflows_use_paths"

@@ -51,7 +51,7 @@ How a project may be used:
 | toml_edit | MIT OR Apache-2.0 | depend | project configuration, mutant registry, coverage floors and manifest lints |
 | regex | MIT OR Apache-2.0 | depend | the fixture lint's patterns |
 | serde_json | MIT OR Apache-2.0 | depend | the JSON of cargo-llvm-cov |
-| tempfile | MIT OR Apache-2.0 | depend (dev) | the xtask's tests |
+| tempfile | MIT OR Apache-2.0 | depend | isolated release generation and the xtask's tests |
 
 ## check
 

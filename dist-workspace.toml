@@ -7,7 +7,7 @@ ci = "github"
 hosting = "github"
 github-release = "announce"
 pr-run-mode = "skip"
-# The checked-in workflow includes the gate changes applied by scripts/generate-release.py.
+# The checked-in workflow includes the gate changes applied by cargo xtask release-workflow.
 allow-dirty = ["ci"]
 plan-jobs = ["./gate"]
 cache-builds = false

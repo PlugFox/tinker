@@ -25,7 +25,7 @@ The sidecar uses the `sha256sum` binary-mode format with a 64-character lowercas
 one space, `*`, and the archive basename. dist adds a trailing blank line. Download both
 files from the same version tag and verify the archive before extracting it.
 
-Run `python3 scripts/generate-release.py` with the configured version of dist on
-`PATH` to regenerate the workflow. The script applies the repository's gate ordering,
-tag handling, and publishing permissions to dist's output. Pass `--check` to compare the
-checked-in workflow with a fresh generation.
+Run `cargo xtask release-workflow` with the configured version of dist on `PATH`, or
+select the executable with `--dist PATH`. Generation runs in a temporary checkout and
+applies the repository's gate ordering, tag handling, and publishing permissions to
+dist's output. Pass `--check` to compare the checked-in workflow with a fresh generation.
