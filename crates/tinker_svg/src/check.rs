@@ -285,11 +285,32 @@ impl Svg<'_, '_> {
         let mut first_colour = None;
         let mut multiple_colours = false;
         for node in self.document.descendants().filter(|node| is_svg(*node)) {
-            if !multiple_colours {
-                for (paint, range) in ["fill", "stroke"]
-                    .into_iter()
-                    .filter_map(|name| presentation(node, name))
-                {
+            let tag = node.tag_name().name();
+            if tag == "image" {
+                report.diagnostics.push(self.at(
+                    Severity::Error,
+                    "svg/icon-raster",
+                    "icons cannot contain images",
+                    node.range(),
+                ));
+            }
+            if !is_shape(tag) {
+                continue;
+            }
+
+            let stroke = effective_paint(node, "stroke")
+                .filter(|(paint, _)| !paint.eq_ignore_ascii_case("none"));
+            if !multiple_colours && !in_definition(node) {
+                let fill = if tag == "line" {
+                    None
+                } else {
+                    effective_paint(node, "fill").or_else(|| {
+                        // Mutant (`mutant_svg_check_default_fill_ignored`): no initial black fill.
+                        (!cfg!(mutant = "mutant_svg_check_default_fill_ignored"))
+                            .then(|| ("black", node.range()))
+                    })
+                };
+                for (paint, range) in [fill, stroke.clone()].into_iter().flatten() {
                     let Some(colour) = literal_colour(paint) else {
                         continue;
                     };
@@ -306,17 +327,7 @@ impl Svg<'_, '_> {
                     }
                 }
             }
-            let tag = node.tag_name().name();
-            if tag == "image" {
-                report.diagnostics.push(self.at(
-                    Severity::Error,
-                    "svg/icon-raster",
-                    "icons cannot contain images",
-                    node.range(),
-                ));
-            } else if is_shape(tag)
-                && let Some(range) = stroke_range(node)
-            {
+            if let Some((_, range)) = stroke {
                 report.diagnostics.push(self.at(
                     Severity::Error,
                     "svg/icon-stroke",
@@ -367,6 +378,18 @@ fn is_shape(tag: &str) -> bool {
     )
 }
 
+fn in_definition(node: Node<'_, '_>) -> bool {
+    node.ancestors()
+        .skip(1)
+        .filter(|ancestor| is_svg(*ancestor))
+        .any(|ancestor| {
+            matches!(
+                ancestor.tag_name().name(),
+                "defs" | "clipPath" | "mask" | "pattern" | "marker" | "symbol"
+            )
+        })
+}
+
 fn presentation<'a>(node: Node<'a, '_>, name: &str) -> Option<(&'a str, Range<usize>)> {
     if let Some(style) = node.attribute_node("style")
         && let Some(value) = style
@@ -389,10 +412,7 @@ fn literal_colour(paint: &str) -> Option<String> {
     let paint = paint.to_ascii_lowercase();
     // Mutant (`mutant_svg_check_current_color_counted`): count currentColor as a literal.
     if (paint == "currentcolor" && !cfg!(mutant = "mutant_svg_check_current_color_counted"))
-        || matches!(
-            paint.as_str(),
-            "" | "none" | "inherit" | "initial" | "unset" | "revert" | "revert-layer"
-        )
+        || paint == "none"
         || paint.starts_with("url(")
     {
         return None;
@@ -407,31 +427,32 @@ fn literal_colour(paint: &str) -> Option<String> {
                 .collect(),
         );
     }
+    if paint == "black" {
+        return Some("#000000".into());
+    }
     Some(paint)
 }
 
-fn stroke_range(node: Node<'_, '_>) -> Option<Range<usize>> {
+fn effective_paint<'a>(node: Node<'a, '_>, name: &str) -> Option<(&'a str, Range<usize>)> {
     for ancestor in node.ancestors().filter(|ancestor| is_svg(*ancestor)) {
-        let Some((stroke, range)) = presentation(ancestor, "stroke") else {
+        let Some((value, range)) = presentation(ancestor, name) else {
             continue;
         };
         if ["", "inherit", "unset", "revert", "revert-layer"]
             .iter()
-            .any(|keyword| stroke.eq_ignore_ascii_case(keyword))
+            .any(|keyword| value.eq_ignore_ascii_case(keyword))
         {
             continue;
         }
-        if ["none", "initial"]
-            .iter()
-            .any(|keyword| stroke.eq_ignore_ascii_case(keyword))
-        {
+        if value.eq_ignore_ascii_case("initial") {
             return None;
         }
-        return Some(if node == ancestor {
+        let range = if node == ancestor {
             range
         } else {
             node.range()
-        });
+        };
+        return Some((value, range));
     }
     None
 }
@@ -580,6 +601,29 @@ mod tests {
             true,
         );
         assert_eq!(report.diagnostics.len(), 0, "{report:?}");
+    }
+
+    #[test]
+    fn icon_colours_include_the_default_and_inherited_fill() {
+        let mixed = examine(
+            "<rect width='2' height='2'/><rect x='3' width='2' height='2' fill='red'/>",
+            true,
+        );
+        let [diagnostic] = mixed.diagnostics.as_slice() else {
+            panic!("expected one colour finding: {mixed:?}");
+        };
+        assert_eq!(diagnostic.code, "svg/icon-colours");
+
+        for single_colour in [
+            "<rect/><rect fill='black'/><rect fill='#000'/>",
+            "<g style='fill: red'><rect/><circle fill='inherit'/></g><rect fill='red'/>",
+            "<g fill='red'><rect fill='none'/><rect fill='currentColor'/></g><rect/>",
+            "<defs><clipPath id='cut'><rect/></clipPath></defs><path fill='red' clip-path='url(#cut)'/>",
+            "<line x2='24' y2='24'/><rect fill='red'/>",
+        ] {
+            let report = examine(single_colour, true);
+            assert_eq!(report.diagnostics.len(), 0, "{single_colour}: {report:?}");
+        }
     }
 
     #[test]

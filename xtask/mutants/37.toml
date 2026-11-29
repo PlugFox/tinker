@@ -35,3 +35,9 @@ name = "mutant_svg_check_parse_ignored"
 breaks = "a malformed SVG produces no parse error"
 package = "tinker_svg"
 test = "check::tests::a_parse_failure_reports_one_position_even_with_icon_checks"
+
+[[mutant]]
+name = "mutant_svg_check_default_fill_ignored"
+breaks = "an unstyled shape's initial black fill is not counted"
+package = "tinker_svg"
+test = "check::tests::icon_colours_include_the_default_and_inherited_fill"

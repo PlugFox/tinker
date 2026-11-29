@@ -95,7 +95,7 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   opacity. It reports and omits elements that use masks, filters, patterns, raster images,
   text or dashed strokes. Coordinates are rounded to keep the Dart source small.
 - **Checks.** `svg check` reports unsupported flutter_svg features at their original
-  source positions. `--icon` checks for a single explicit colour, a square `viewBox`,
+  source positions. `--icon` checks for a single paint colour, a square `viewBox`,
   no raster images or strokes, and the byte limit set by `--max-bytes` (default 8192).
   The default renderer checks also run through `tinker check`.
 - **Strokes to fills.** Icon font generators and other fill-only consumers drop strokes or
