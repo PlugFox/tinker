@@ -1,0 +1,67 @@
+# #32: portability and numeric rules, backend coverage, and compiler locations.
+
+[[mutant]]
+name = "mutant_shader_allow_frag_coord"
+breaks = "backend-dependent fragment coordinates pass the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_permit_uniform_types"
+breaks = "unsupported Flutter uniform types pass the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_dynamic_loops_permitted"
+breaks = "loops without constant bounds pass the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_negative_pow_ignored"
+breaks = "a possibly negative power base passes the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_zero_normalize_ignored"
+breaks = "a possibly zero vector passed to normalize passes the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_zero_divisor_ignored"
+breaks = "a possibly zero division denominator passes the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_playground_names_ignored"
+breaks = "playground identifiers pass the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_unwrapped_time_ignored"
+breaks = "unwrapped time uniforms pass the check"
+package = "tinker_shader"
+test = "check::tests::every_static_shader_rule_reports_the_offending_source"
+
+[[mutant]]
+name = "mutant_shader_compiles_only_sksl"
+breaks = "the compiler skips every Impeller target"
+package = "tinker_shader"
+test = "compiler::tests::every_flutter_runtime_target_is_selected"
+
+[[mutant]]
+name = "mutant_shader_compiler_line_lost"
+breaks = "compiler diagnostics always point to the first line"
+package = "tinker_shader"
+test = "compiler::tests::compiler_diagnostics_keep_include_paths_lines_and_columns"
+
+[[mutant]]
+name = "mutant_shader_static_not_aggregated"
+breaks = "aggregate check omits shader portability and numeric checks"
+package = "tinker_shader"
+test = "check::tests::aggregate_check_includes_shader_static_findings"

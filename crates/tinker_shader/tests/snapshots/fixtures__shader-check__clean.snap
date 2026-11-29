@@ -1,0 +1,7 @@
+---
+source: crates/tinker_shader/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+0 errors, 0 warnings

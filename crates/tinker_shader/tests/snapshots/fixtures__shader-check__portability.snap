@@ -1,0 +1,20 @@
+---
+source: crates/tinker_shader/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 1
+--- stdout
+paint.frag:5:9: error[shader/uniform-type]: Flutter fragment uniforms require float, vec2–vec4, mat2–mat4 or sampler2D
+paint.frag:7:22: warning[shader/playground-port]: Port this playground name to an explicit Flutter uniform or main()
+paint.frag:8:15: warning[shader/playground-port]: Port this playground name to an explicit Flutter uniform or main()
+paint.frag:10:6: warning[shader/playground-port]: Port this playground name to an explicit Flutter uniform or main()
+paint.frag:11:22: warning[shader/negative-pow]: pow base may be negative
+paint.frag:12:30: warning[shader/zero-normalize]: normalize argument may be a zero vector
+paint.frag:13:13: warning[shader/zero-divisor]: Division denominator may be zero
+paint.frag:14:3: warning[shader/dynamic-loop]: Use a loop with a constant bound and step for portable GLSL
+paint.frag:17:17: warning[shader/unwrapped-time]: Wrap the time uniform with mod(value, period) or fract(value) before use
+paint.frag:18:24: warning[shader/frag-coord]: Use FlutterFragCoord() instead of gl_FragCoord
+paint.frag:18:41: warning[shader/playground-port]: Port this playground name to an explicit Flutter uniform or main()
+paint.frag:18:49: warning[shader/playground-port]: Port this playground name to an explicit Flutter uniform or main()
+paint.frag:22:15: warning[shader/playground-port]: Port this playground name to an explicit Flutter uniform or main()
+1 error, 12 warnings

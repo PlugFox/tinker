@@ -78,6 +78,11 @@ How a project may be used:
 | tree-sitter-glsl | MIT | depend | reading uniform declarations, pattern rules |
 | tree-sitter-wgsl-bevy | MIT | depend | parsing WGSL with generated C tables and a C scanner |
 
+The shader binding layout follows source order for Flutter's float and sampler slots.
+The slow test compares it to `impellerc --sksl --iplr --json` runtime metadata. Vulkan
+reflection packs float uniforms into a backend buffer and reflects its physical layout.
+[Flutter fragment shaders](https://docs.flutter.dev/ui/design/graphics/fragment-shaders)
+
 ## svg and image
 
 | Project | Licence | Use | For |
