@@ -1,0 +1,19 @@
+# #58: shared syntax grammars and source queries.
+
+[[mutant]]
+name = "mutant_syntax_parse_empty"
+breaks = "the enabled grammars parse an empty source instead of the fixture"
+package = "tinker_syntax"
+cargo = ["test", "-p", "tinker_syntax", "--all-features", "--locked", "--lib", "--", "tests::enabled_grammars_parse_their_fixtures_without_errors", "--exact"]
+
+[[mutant]]
+name = "mutant_syntax_captures_empty"
+breaks = "query captures are discarded"
+package = "tinker_syntax"
+cargo = ["test", "-p", "tinker_syntax", "--features", "rust", "--locked", "--lib", "--", "tests::a_query_returns_named_captures_with_source_ranges_and_text", "--exact"]
+
+[[mutant]]
+name = "mutant_syntax_byte_column"
+breaks = "diagnostic columns count UTF-8 bytes instead of characters"
+package = "tinker_syntax"
+test = "tests::diagnostic_columns_count_characters_after_the_line_start"

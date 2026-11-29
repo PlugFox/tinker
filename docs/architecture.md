@@ -168,7 +168,9 @@ tree-sitter grammars, and agents work in short build-and-test loops. So, from th
   turns on would otherwise change the order of keys in snapshots between a `-p` run and a
   `--workspace` run;
 - tree-sitter is linked once per build (`links = "tree-sitter"`), so every grammar has to
-  build against the one version ast-grep uses;
+  build against the one version ast-grep uses. [`tinker_syntax`](../crates/tinker_syntax/)
+  has no default grammars and enables each grammar through its language feature. The
+  Rust APIs use tree-sitter's C runtime, generated C tables and C scanners;
 - a build cache (sccache) is welcome on a developer's machine and never required.
 
 ## Testing

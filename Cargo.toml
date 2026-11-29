@@ -68,6 +68,12 @@ semver = "1"
 roxmltree = "0.21"
 usvg = { version = "0.50", default-features = false }
 
+# Shared concrete syntax trees. ast-grep-language 0.51 uses the same tree-sitter 0.27 runtime.
+ast-grep-language = { version = "0.51.3", default-features = false }
+tree-sitter = "0.27.2"
+tree-sitter-glsl = "0.2.0"
+tree-sitter-wgsl-bevy = "0.1.4"
+
 # The fixture and slow test harnesses (D-021).
 datatest-stable = "0.3"
 insta = "1"

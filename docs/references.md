@@ -54,8 +54,9 @@ How a project may be used:
 
 | Project | Licence | Use | For |
 |---|---|---|---|
-| tree-sitter and its grammars | MIT | depend | syntax trees for every language |
-| ast-grep (`ast-grep-core`) | MIT | depend | pattern rules and their YAML format |
+| tree-sitter | MIT | depend | shared C runtime for syntax trees and queries |
+| ast-grep (`ast-grep-core`, `ast-grep-language`) | MIT | depend | pattern rules and feature-selected adapters for Dart, Rust, TypeScript, Python and YAML |
+| tree-sitter-dart, tree-sitter-rust, tree-sitter-typescript, tree-sitter-python, tree-sitter-yaml | MIT | depend | generated C grammar tables and C scanners selected through ast-grep |
 | Ruff | MIT | idea | safe and unsafe fixes, preview rules, checks against real repositories |
 | oxc, Biome | MIT / MIT OR Apache-2.0 | idea | fast multi-language linting in Rust |
 | zizmor | MIT | port or depend | GitHub Actions security rules |
@@ -72,6 +73,7 @@ How a project may be used:
 | glslang | BSD-3-Clause and others | run | reference GLSL validation |
 | Mali Offline Compiler (Arm) | proprietary, free of charge | run | static cost per GPU |
 | tree-sitter-glsl | MIT | depend | reading uniform declarations, pattern rules |
+| tree-sitter-wgsl-bevy | MIT | depend | parsing WGSL with generated C tables and a C scanner |
 
 ## svg and image
 

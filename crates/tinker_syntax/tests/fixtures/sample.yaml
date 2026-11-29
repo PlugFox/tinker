@@ -1,0 +1,7 @@
+defaults: &defaults
+  message: |
+    Hello
+    from a block scalar.
+example:
+  <<: *defaults
+  names: [paper, clay]

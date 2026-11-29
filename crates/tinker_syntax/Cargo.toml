@@ -1,0 +1,32 @@
+[package]
+name = "tinker_syntax"
+description = "Shared tree-sitter grammars and source ranges for tinker domains."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.tinker]
+layer = "lib"
+
+[features]
+default = []
+dart = ["dep:ast-grep-language", "ast-grep-language/tree-sitter-dart"]
+rust = ["dep:ast-grep-language", "ast-grep-language/tree-sitter-rust"]
+typescript = ["dep:ast-grep-language", "ast-grep-language/tree-sitter-typescript"]
+python = ["dep:ast-grep-language", "ast-grep-language/tree-sitter-python"]
+yaml = ["dep:ast-grep-language", "ast-grep-language/tree-sitter-yaml"]
+glsl = ["dep:tree-sitter-glsl"]
+wgsl = ["dep:tree-sitter-wgsl-bevy"]
+
+[dependencies]
+ast-grep-language = { workspace = true, optional = true }
+tinker_core = { path = "../tinker_core" }
+tree-sitter.workspace = true
+tree-sitter-glsl = { workspace = true, optional = true }
+tree-sitter-wgsl-bevy = { workspace = true, optional = true }
+
+[lints]
+workspace = true
