@@ -21,7 +21,7 @@ pub fn command(registry: &Registry) -> Command {
     let format = Arg::new(FORMAT)
         .long(FORMAT)
         .global(true)
-        .value_parser(["text", "json"])
+        .value_parser(["text", "json", "sarif", "github"])
         .default_value("text")
         .help("Output format");
     let mut root = group("tinker", "A Swiss-army knife for code, assets and agents.")
@@ -209,40 +209,59 @@ fn dispatch(
     .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
     let output = command.run_matches(&ctx, matches)?;
 
-    let json = matches
-        .get_one::<String>(FORMAT)
-        .is_some_and(|format| format == "json");
+    let format = matches.get_one::<String>(FORMAT).map(String::as_str);
+    let report = if matches!(format, Some("sarif" | "github")) {
+        Some(output.report().ok_or_else(|| {
+            Error::Usage(format!(
+                "--format {} requires diagnostic output",
+                format.unwrap_or_default()
+            ))
+        })?)
+    } else {
+        None
+    };
+    let sarif = report
+        .filter(|_| format == Some("sarif"))
+        .map(|report| report.sarif(&ctx));
+    let text = matches!(format, None | Some("text"));
     // Mutant (`mutant_cli_dry_run_applies`): apply the changes during a dry run.
     let dry_run = matches.get_flag(DRY_RUN) && !cfg!(mutant = "mutant_cli_dry_run_applies");
     let applied = match output.changes() {
         Some(changes) if dry_run => {
-            if json {
-                changes.render_diff(&ctx, stderr)?;
-            } else {
+            if text {
                 changes.render_diff(&ctx, stdout)?;
+            } else {
+                changes.render_diff(&ctx, stderr)?;
             }
             None
         }
         Some(changes) => Some(changes::apply(changes, &ctx)?),
         None => None,
     };
-    if json {
-        serde_json::to_writer_pretty(&mut *stdout, &output.json()?).map_err(output_error)?;
-        writeln!(stdout).map_err(output_error)?;
-    } else {
-        output.render(stdout).map_err(output_error)?;
+    match (format, report, sarif) {
+        (_, _, Some(sarif)) => write_json(stdout, &sarif)?,
+        (Some("json"), _, _) => write_json(stdout, &output.json()?)?,
+        (Some("github"), Some(report), _) => {
+            report.render_github(&ctx, stdout).map_err(output_error)?;
+        }
+        _ => output.render(stdout).map_err(output_error)?,
     }
     if let Some(applied) = applied {
         for path in applied.paths {
-            if json {
-                writeln!(stderr, "wrote {path}")
-            } else {
+            if text {
                 writeln!(stdout, "wrote {path}")
+            } else {
+                writeln!(stderr, "wrote {path}")
             }
             .map_err(output_error)?;
         }
     }
     Ok(output.status().into())
+}
+
+fn write_json(out: &mut dyn Write, value: &serde_json::Value) -> Result<(), Error> {
+    serde_json::to_writer_pretty(&mut *out, value).map_err(output_error)?;
+    writeln!(out).map_err(output_error)
 }
 
 fn output_error(error: impl std::fmt::Display) -> Error {

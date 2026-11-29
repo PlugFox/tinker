@@ -1,0 +1,25 @@
+# #59: SARIF and workflow annotations.
+
+[[mutant]]
+name = "mutant_sarif_wrong_version"
+breaks = "the SARIF output violates the schema version"
+package = "tinker_core"
+test = "report::formats::tests::cli_sarif_emits_a_complete_run"
+
+[[mutant]]
+name = "mutant_github_unescaped"
+breaks = "workflow command data contains literal newlines and percent signs"
+package = "tinker_core"
+test = "report::formats::tests::cli_github_escapes_properties_and_data_separately"
+
+[[mutant]]
+name = "mutant_github_uncapped"
+breaks = "the output goes over GitHub's annotation cap"
+package = "tinker_core"
+test = "report::formats::tests::github_caps_each_level_and_reports_overflow"
+
+[[mutant]]
+name = "mutant_fingerprint_without_snippet"
+breaks = "a fingerprint ignores changes to the source snippet"
+package = "tinker_core"
+test = "report::formats::tests::fingerprint_follows_a_normalized_snippet_when_it_moves"

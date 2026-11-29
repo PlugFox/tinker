@@ -8,6 +8,8 @@ use serde::{Serialize, Serializer};
 
 use crate::{Changes, Render, Status};
 
+mod formats;
+
 #[derive(Debug, JsonSchema, Serialize)]
 pub struct Diagnostic {
     pub location: Location,
@@ -24,6 +26,23 @@ pub enum Location {
     File { path: String, span: Option<Span> },
     Pointer { path: String, pointer: String },
     Node { path: String, node: String },
+}
+
+impl Location {
+    #[must_use]
+    pub fn path(&self) -> &str {
+        match self {
+            Self::File { path, .. } | Self::Pointer { path, .. } | Self::Node { path, .. } => path,
+        }
+    }
+
+    #[must_use]
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::File { span, .. } => *span,
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, JsonSchema, Serialize)]
@@ -181,6 +200,10 @@ impl Render for Report {
         } else {
             Status::Success
         }
+    }
+
+    fn report(&self) -> Option<&Report> {
+        Some(self)
     }
 }
 

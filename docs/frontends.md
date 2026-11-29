@@ -18,8 +18,10 @@ tinker commands --format json     # the registry
 - A path is one to four segments; `commands`, `doctor` and `check` are one. The tree and its
   help come from the registry, the descriptions of `flutter`, `flutter generate` and the other
   inner nodes from one table in `tinker_core` (docs/architecture.md).
-- **Output** as text for people, JSON for scripts and agents, and -- for diagnostics --
-  SARIF and GitHub annotations.
+- **Output** as text for people and JSON for scripts and agents. Diagnostic reports
+  also support `--format sarif` (SARIF 2.1.0 with workspace-relative URIs and stable
+  fingerprints) and `--format github` (workflow commands, at most ten per severity per
+  step, with an explicit count of omitted annotations).
 - `--dry-run` previews proposed file changes. With `--format json`, the command result goes
   to stdout and the diff or written paths go to stderr.
 - **Exit codes** a script can branch on: success, findings, usage error, a missing

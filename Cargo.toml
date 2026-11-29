@@ -58,6 +58,7 @@ tinker_mcp = { path = "crates/tinker_mcp" }
 tokio = { version = "1", default-features = false }
 
 # The workspace context resolves paths, walks files and previews changes.
+blake3 = { version = "1.8", features = ["pure"] }
 dunce = "1"
 ignore = "0.4"
 similar = "2"

@@ -9,7 +9,7 @@ use schemars::{JsonSchema, schema_for};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{Changes, Ctx, Error, Status};
+use crate::{Changes, Ctx, Error, Report, Status};
 
 pub trait Command: Send + Sync + 'static {
     type Input: clap::Args
@@ -74,6 +74,10 @@ pub trait Render {
     }
 
     fn changes(&self) -> Option<&Changes> {
+        None
+    }
+
+    fn report(&self) -> Option<&Report> {
         None
     }
 }
@@ -223,6 +227,10 @@ pub trait DynOutput: Send {
     fn changes(&self) -> Option<&Changes> {
         None
     }
+
+    fn report(&self) -> Option<&Report> {
+        None
+    }
 }
 
 struct Output<T>(T);
@@ -243,6 +251,10 @@ impl<T: Serialize + Render + Send> DynOutput for Output<T> {
 
     fn changes(&self) -> Option<&Changes> {
         self.0.changes()
+    }
+
+    fn report(&self) -> Option<&Report> {
+        self.0.report()
     }
 }
 
