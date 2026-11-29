@@ -3,8 +3,11 @@
 mod arb;
 mod check;
 mod dart;
+mod format;
 mod icu;
+mod interchange;
 mod strings;
+mod write;
 
 use std::path::{Component, Path, PathBuf};
 
@@ -14,6 +17,10 @@ use tinker_core::{Ctx, Error, Registry};
 /// Register the typed localization commands.
 pub fn register(registry: &mut Registry) {
     registry.add_check(check::CheckLocalization);
+    registry.add(format::Format);
+    registry.add(write::Export);
+    registry.add(write::Import);
+    registry.add(write::Pseudo);
 }
 
 #[derive(Deserialize)]

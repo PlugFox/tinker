@@ -212,9 +212,16 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   in Dart. Keys, logs, asset names and test or generated source are excluded. A line
   comment on the argument or widget call, or immediately above it, can suppress the
   warning with `// tinker:ignore l10n/hardcoded-string -- reason`.
-- Exchange with translators: export to CSV or XLIFF and import back; ARB formatting as a
-  safe fix; pseudo-localization -- accented, lengthened strings -- to catch layouts that
-  overflow before a real translation does.
+- `flutter l10n export -o messages.csv --locale fr` exports the configured template.
+  Use `.xlf` or `.xliff` for XLIFF 2.0. Catalogs carry the source, descriptions and
+  placeholder metadata. Edit the CSV `translation` column or XLIFF `target` segments.
+  `flutter l10n import messages.csv -o lib/l10n/app_fr.arb` validates ICU and
+  placeholder compatibility before writing. Supply `--template` to reject stale or missing
+  catalog entries against an ARB file.
+- `flutter l10n format --dry-run` previews deterministic ARB ordering and indentation.
+  Message metadata follows its key. Aggregate `check --fix` can apply the same safe fix.
+- `flutter l10n pseudo -o lib/l10n/app_en_XA.arb` accents and lengthens literal text
+  while preserving ICU structure and placeholder names.
 
 ## flutter -- a running Flutter app
 

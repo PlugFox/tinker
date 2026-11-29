@@ -10,7 +10,7 @@ use tinker_syntax::parse_dart;
 
 use crate::arb::Bundle;
 use crate::icu::{self, Argument, Syntax};
-use crate::{Project, dart, text};
+use crate::{Project, dart, format, text};
 
 pub(crate) struct CheckLocalization;
 
@@ -85,7 +85,13 @@ fn arb_report(ctx: &Ctx, paths: &[PathBuf]) -> Result<Report, Error> {
         );
         return Ok(report);
     };
-    let Some(template) = load(&mut report, ctx, template_file)? else {
+    let Some(template) = load(
+        &mut report,
+        ctx,
+        template_file,
+        selected.contains(template_file),
+    )?
+    else {
         return Ok(report);
     };
     let mut template_arguments = BTreeMap::new();
@@ -108,7 +114,7 @@ fn arb_report(ctx: &Ctx, paths: &[PathBuf]) -> Result<Report, Error> {
         .filter(|file| *file != template_file && selected.contains(*file))
     {
         ctx.execution().check()?;
-        let Some(locale) = load(&mut report, ctx, file)? else {
+        let Some(locale) = load(&mut report, ctx, file, true)? else {
             continue;
         };
         translations(
@@ -140,10 +146,20 @@ pub(crate) fn source_files(ctx: &Ctx, scope: &[PathBuf]) -> Result<Vec<PathBuf>,
     ctx.walk(paths, &["dart"])
 }
 
-fn load(report: &mut Report, ctx: &Ctx, path: &Path) -> Result<Option<Bundle>, Error> {
+fn load(
+    report: &mut Report,
+    ctx: &Ctx,
+    path: &Path,
+    check_formatting: bool,
+) -> Result<Option<Bundle>, Error> {
     let source = text(ctx, path)?;
     match Bundle::parse(&source) {
-        Ok(bundle) => Ok(Some(bundle)),
+        Ok(bundle) => {
+            if check_formatting && let Some(diagnostic) = format::diagnostic(ctx, path, source)? {
+                report.diagnostics.push(diagnostic);
+            }
+            Ok(Some(bundle))
+        }
         Err(error) => {
             add(report, ctx, path, None, Severity::Error, "l10n/arb", error);
             Ok(None)

@@ -1,0 +1,29 @@
+[[mutant]]
+name = "mutant_l10n_export_metadata_dropped"
+breaks = "translation catalogs contain no descriptions or placeholder metadata"
+package = "tinker_l10n"
+test = "tests::catalogs_round_trip_metadata_and_escaping"
+
+[[mutant]]
+name = "mutant_l10n_import_placeholders_unchecked"
+breaks = "incompatible translation placeholders are accepted"
+package = "tinker_l10n"
+test = "tests::translation_import_rejects_incompatible_placeholders_without_writing"
+
+[[mutant]]
+name = "mutant_l10n_format_ignored"
+breaks = "ARB files are never normalized"
+package = "tinker_l10n"
+test = "tests::arb_format_is_an_idempotent_safe_fix"
+
+[[mutant]]
+name = "mutant_l10n_pseudo_damages_icu"
+breaks = "pseudo-localization rewrites ICU structure and placeholder names"
+package = "tinker_l10n"
+test = "tests::pseudo_locale_lengthens_display_text_without_changing_icu_arguments"
+
+[[mutant]]
+name = "mutant_l10n_pseudo_leaves_literals"
+breaks = "pseudo-localization does not accent or expand visible text"
+package = "tinker_l10n"
+test = "tests::pseudo_locale_lengthens_display_text_without_changing_icu_arguments"

@@ -13,9 +13,11 @@ layer = "domain"
 
 [dependencies]
 clap.workspace = true
+csv.workspace = true
+roxmltree.workspace = true
 schemars.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["arbitrary_precision", "raw_value"] }
 serde-saphyr.workspace = true
 tinker_core = { path = "../tinker_core" }
 tinker_syntax = { workspace = true, features = ["dart"] }

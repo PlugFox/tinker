@@ -125,6 +125,9 @@ How a project may be used:
 |---|---|---|---|
 | ARB format, ICU MessageFormat | -- | format | localization files and messages |
 | serde-saphyr | MIT OR Apache-2.0 | depend | Flutter l10n.yaml settings |
+| csv, csv-core | Unlicense OR MIT | depend | localization spreadsheet interchange |
+| roxmltree | MIT OR Apache-2.0 | depend | parsing XLIFF for localization interchange |
+| [XLIFF 2.0](https://docs.oasis-open.org/xliff/xliff-core/v2.0/os/xliff-core-v2.0-os.html) | OASIS standard | format | exchange with translation tools |
 | Dart VM Service protocol | BSD-3-Clause | format | attaching to a running Flutter app |
 | adb_client | check at import | depend | the adb server protocol in Rust |
 | Android platform tools (`adb`) | Apache-2.0 | run | Android devices |
