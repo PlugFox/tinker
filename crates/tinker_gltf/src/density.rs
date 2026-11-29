@@ -135,7 +135,10 @@ impl Command for Density {
         }
         let model = Model::load(ctx, &input.model)?;
         let path = ctx.relative(&input.model);
-        analyze(ctx, &model, path, input.scene, input.voxel_resolution)
+        let estimated_bytes = working_bytes(&model.document, input.voxel_resolution);
+        ctx.cpu(estimated_bytes, || {
+            analyze(ctx, &model, path, input.scene, input.voxel_resolution)
+        })?
     }
 }
 
@@ -180,6 +183,37 @@ impl Stats {
         }
         writeln!(out, ", {} voxel clusters", self.voxel_clusters.len())
     }
+}
+
+fn working_bytes(document: &Document, resolution: u8) -> u64 {
+    // Geometry is decoded one mesh at a time. Scene transforms stay live across meshes.
+    let mesh_bytes = document
+        .meshes()
+        .map(|mesh| {
+            mesh.primitives()
+                .filter(|primitive| is_triangle_mode(primitive.mode()))
+                .fold(0u64, |bytes, primitive| {
+                    let positions = primitive.get(&gltf::Semantic::Positions);
+                    let positions = positions.as_ref().map_or(0, gltf::Accessor::count) as u64;
+                    let indices = primitive.indices();
+                    let indices = indices.as_ref().map_or(0, gltf::Accessor::count) as u64;
+                    bytes
+                        .saturating_add(positions.saturating_mul(size_of::<[f32; 3]>() as u64))
+                        .saturating_add(indices.saturating_mul(size_of::<u32>() as u64))
+                        .saturating_add((2 * size_of::<Geometry>()) as u64)
+                })
+        })
+        .max()
+        .unwrap_or_default();
+    let scene_bytes = (document.nodes().len() as u64).saturating_mul(
+        (2 * (size_of::<Instance>() + size_of::<(gltf::Node<'_>, Matrix)>()) + 2) as u64,
+    );
+    let voxel_bytes = u64::from(resolution).pow(3)
+        * (size_of::<usize>() + 2 * (size_of::<VoxelCluster>() + size_of::<([u8; 3], usize)>()))
+            as u64;
+    mesh_bytes
+        .saturating_add(scene_bytes)
+        .saturating_add(voxel_bytes)
 }
 
 fn analyze(
