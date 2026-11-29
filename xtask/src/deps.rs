@@ -137,7 +137,10 @@ fn refused(
             format!("{from} depends on {to}, which is dev-only: only as a dev-dependency")
         });
     }
-    if to_layer == Layer::Tool && from_layer != Layer::Tool {
+    // Mutant (`mutant_xtask_tool_edge_allowed`): a tool may depend on another tool.
+    if to_layer == Layer::Tool
+        && (!cfg!(mutant = "mutant_xtask_tool_edge_allowed") || from_layer != Layer::Tool)
+    {
         return Some(format!(
             "{from} depends on the tool {to}; nothing depends on a tool"
         ));
@@ -536,6 +539,20 @@ mod tests {
         assert!(
             found.iter().any(|f| f.contains("tinker_svg is dev-only")),
             "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_tool_cannot_depend_on_another_tool() {
+        let g = graph(
+            &[("xtask", Layer::Tool), ("other_tool", Layer::Tool)],
+            &[("xtask", "other_tool")],
+            &[],
+        );
+        let found = violations(&g);
+        assert_eq!(
+            found,
+            ["xtask depends on the tool other_tool; nothing depends on a tool"]
         );
     }
 

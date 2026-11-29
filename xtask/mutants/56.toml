@@ -74,6 +74,12 @@ package = "xtask"
 test = "deps::tests::core_may_not_reach_an_async_runtime"
 
 [[mutant]]
+name = "mutant_xtask_tool_edge_allowed"
+breaks = "a tool may depend on another tool"
+package = "xtask"
+test = "deps::tests::a_tool_cannot_depend_on_another_tool"
+
+[[mutant]]
 name = "mutant_xtask_fixture_home_allowed"
 breaks = "a real home directory in a fixture passes"
 package = "xtask"

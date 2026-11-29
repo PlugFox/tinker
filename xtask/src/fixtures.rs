@@ -7,7 +7,8 @@
 //! `crates/` -- or below each directory given on the command line -- is checked:
 //!
 //! - its size is at most [`MAX_BYTES`]: corpora are downloaded by checksum, never committed;
-//! - a file that is not UTF-8 is a binary of a listed kind ([`BINARY_EXTENSIONS`]);
+//! - a file that is not UTF-8 or contains a NUL byte is a binary of a listed kind
+//!   ([`BINARY_EXTENSIONS`]);
 //! - a text file holds no home directory but a synthetic one ([`SYNTHETIC_USERS`]: write
 //!   `/home/user`, `/Users/user` or `C:\Users\user`), no e-mail address outside the reserved
 //!   example domains (`example.com`, `example.org`, `example.net`, `*.example`), and nothing
@@ -32,15 +33,8 @@ const BINARY_EXTENSIONS: &[&str] = &[
 /// of GitHub's runners, which appear in reports written on CI.
 const SYNTHETIC_USERS: &[&str] = &["user", "runner", "runneradmin"];
 
-/// The local part of an address that names no person: `git@github.com:owner/repo.git`.
-const IMPERSONAL_LOCAL_PARTS: &[&str] = &["git"];
-
-/// Extensions that make `name@2x.png` look like an address: asset names, not mail.
-const FILE_EXTENSIONS: &[&str] = &[
-    "arb", "css", "dart", "gif", "glb", "gltf", "html", "jpeg", "jpg", "js", "json", "ktx2", "md",
-    "pdf", "plist", "png", "py", "rs", "svg", "toml", "ts", "ttf", "txt", "webp", "xml", "yaml",
-    "yml",
-];
+/// Image extensions for assets named with a density suffix, such as `icon@2x.png`.
+const IMAGE_EXTENSIONS: &[&str] = &["avif", "bmp", "gif", "ico", "jpeg", "jpg", "png", "webp"];
 
 fn re(pattern: &str) -> Regex {
     Regex::new(pattern).expect("a valid pattern")
@@ -58,6 +52,18 @@ static WINDOWS_HOME: LazyLock<Regex> =
 /// An e-mail address: the local part and the domain.
 static EMAIL: LazyLock<Regex> =
     LazyLock::new(|| re(r"([A-Za-z0-9._%+-]+)@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)"));
+
+static IMAGE_DENSITY: LazyLock<Regex> = LazyLock::new(|| re(r"^[0-9]+(?:\.[0-9]+)?x$"));
+
+/// The repository part of `git@host:owner/repo.git` or `git@host:repo.git`.
+static SCP_REPOSITORY: LazyLock<Regex> = LazyLock::new(|| {
+    re(r#"^:(?:(?:[A-Za-z0-9._~-]*/)+[A-Za-z0-9._~-]+|[A-Za-z0-9._~-]+\.git)(?:$|[\s"'<>;,)])"#)
+});
+
+/// The optional port and repository path of `ssh://git@host[:port]/owner/repo`.
+static SSH_REPOSITORY: LazyLock<Regex> = LazyLock::new(|| {
+    re(r#"^(?::[0-9]+)?/(?:[A-Za-z0-9._~-]+/)*[A-Za-z0-9._~-]+(?:$|[\s"'<>;,)])"#)
+});
 
 /// Shapes of credentials: the tokens of code hosts, chat and cloud services and model APIs, and
 /// private keys.
@@ -96,18 +102,25 @@ fn scan_line(line: &str) -> Vec<String> {
         }
     }
     for capture in EMAIL.captures_iter(line) {
+        let address = capture.get(0).expect("the entire match");
         let (local, domain) = (&capture[1], capture[2].to_ascii_lowercase());
-        let top = domain.rsplit('.').next().unwrap_or("");
         let reserved = ["example.com", "example.org", "example.net"].contains(&domain.as_str())
             || domain.ends_with(".example.com")
             || domain.ends_with(".example.org")
             || domain.ends_with(".example.net")
             || domain.ends_with(".example");
-        let asset = FILE_EXTENSIONS.contains(&top) || !top.chars().all(|c| c.is_ascii_alphabetic());
+        let asset = domain.rsplit_once('.').is_some_and(|(density, extension)| {
+            IMAGE_DENSITY.is_match(density) && IMAGE_EXTENSIONS.contains(&extension)
+        });
+        let before = &line[..address.start()];
+        let after = &line[address.end()..];
+        let git_remote = local == "git"
+            && (SCP_REPOSITORY.is_match(after)
+                || (before.ends_with("ssh://") && SSH_REPOSITORY.is_match(after)));
         // Mutant (`mutant_xtask_fixture_email_allowed`): every address passes.
         if !reserved
             && !asset
-            && !IMPERSONAL_LOCAL_PARTS.contains(&local)
+            && !git_remote
             && !cfg!(mutant = "mutant_xtask_fixture_email_allowed")
         {
             found.push(format!(
@@ -134,7 +147,9 @@ fn check_file(path: &Path, bytes: &[u8]) -> Vec<String> {
             bytes.len()
         ));
     }
-    if let Ok(text) = std::str::from_utf8(bytes) {
+    if let Ok(text) = std::str::from_utf8(bytes)
+        && !bytes.contains(&0)
+    {
         for (number, line) in text.lines().enumerate() {
             for problem in scan_line(line) {
                 found.push(format!("line {}: {problem}", number + 1));
@@ -273,15 +288,22 @@ mod tests {
 
     #[test]
     fn an_e_mail_address_outside_the_example_domains_is_refused() {
-        let real = ["someone", "@", "gmail.com"].concat();
-        let found = text(&format!("author: {real}"));
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].contains("e-mail"), "{found:?}");
+        for address in [
+            ["someone", "@", "gmail.com"].concat(),
+            ["git", "@", "service.test"].concat(),
+            ["someone", "@", "fixture-policy.rs"].concat(),
+            ["someone", "@", "assets.png"].concat(),
+        ] {
+            let found = text(&format!("author: {address}"));
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert!(found[0].contains("e-mail"), "{found:?}");
+        }
         for line in [
             "author: someone@example.com",
             "author: a.b@mail.example.org",
             "author: a@build.example",
             "remote: git@github.com:owner/repo.git",
+            "remote: ssh://git@github.com:22/owner/repo",
             "assets/icon@2x.png and icon@3.0x.webp",
         ] {
             assert_eq!(text(line), Vec::<String>::new(), "{line}");
@@ -330,6 +352,15 @@ mod tests {
         assert!(found[0].contains("unlisted"), "{found:?}");
         // An SVG is text: one that is not UTF-8 is refused too.
         assert_eq!(check_file(Path::new("a.svg"), &binary).len(), 1);
+        // Binary content can be valid UTF-8, including ASCII with embedded NULs.
+        let ascii_binary = b"MZ\0\x01";
+        let found = check_file(Path::new("a.exe"), ascii_binary);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("unlisted"), "{found:?}");
+        assert_eq!(
+            check_file(Path::new("a.bin"), ascii_binary),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
