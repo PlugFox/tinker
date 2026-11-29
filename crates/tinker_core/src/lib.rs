@@ -6,7 +6,9 @@
 //! - the registry the frontends enumerate;
 //! - the context a command runs in, with its workspace root and the registry's metadata.
 
+mod baseline;
 pub mod builtin;
+mod changed;
 pub mod changes;
 pub mod check;
 pub mod cli;

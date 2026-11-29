@@ -1,0 +1,37 @@
+# #24: baselines, suppressions, and changed-file selection.
+
+[[mutant]]
+name = "mutant_check_ignores_baseline"
+breaks = "a recorded finding blocks the check after moving lines"
+package = "tinker_core"
+test = "baseline::tests::recorded_finding_survives_line_moves_and_reports_when_stale"
+
+[[mutant]]
+name = "mutant_check_does_not_propose_baseline"
+breaks = "a baseline update makes no proposal"
+package = "tinker_core"
+test = "baseline::tests::recorded_finding_survives_line_moves_and_reports_when_stale"
+
+[[mutant]]
+name = "mutant_check_hides_stale_baseline"
+breaks = "a baseline entry silently remains after its finding disappears"
+package = "tinker_core"
+test = "baseline::tests::recorded_finding_survives_line_moves_and_reports_when_stale"
+
+[[mutant]]
+name = "mutant_check_ignores_suppressions"
+breaks = "a reasoned exception leaves the finding active"
+package = "tinker_core"
+test = "baseline::tests::suppression_requires_a_reason_and_reports_staleness"
+
+[[mutant]]
+name = "mutant_check_hides_stale_suppressions"
+breaks = "an unused suppression is never reported"
+package = "tinker_core"
+test = "baseline::tests::suppression_requires_a_reason_and_reports_staleness"
+
+[[mutant]]
+name = "mutant_check_ignores_changed_selection"
+breaks = "changed files outside an explicit scope are checked"
+package = "tinker_core"
+test = "baseline::tests::changed_files_intersect_scope_and_include_worktree_changes"

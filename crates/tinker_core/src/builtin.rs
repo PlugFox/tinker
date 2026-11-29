@@ -12,6 +12,8 @@ use crate::{
 };
 
 pub fn register(registry: &mut Registry) {
+    registry.add_config::<crate::baseline::Settings>();
+    registry.add_program(&crate::changed::GIT);
     registry.add(CheckAll);
     registry.add(Commands);
     registry.add(ConfigSchema);
@@ -156,7 +158,7 @@ mod tests {
             commands,
             json!([
                 {"path": ["check"], "name": "check", "summary": "Run registered checks",
-                 "toolset": "check", "effect": "ReadOnly", "idempotent": true, "programs": []},
+                 "toolset": "check", "effect": {"Writes": {"destructive": false}}, "idempotent": true, "programs": ["git"]},
                 {"path": ["commands"], "name": "commands", "summary": "List registered commands",
                  "toolset": "commands", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["config-schema"], "name": "config-schema", "summary": "Print the project configuration JSON Schema",

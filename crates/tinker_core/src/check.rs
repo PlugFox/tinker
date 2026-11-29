@@ -1,16 +1,21 @@
 //! Typed checkers and the built-in command that collects their diagnostics.
 
 use std::fmt;
+use std::io::{self, Write};
 use std::path::{Component, PathBuf};
 
 use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::baseline::{Filter, Options, Selection};
 use crate::ctx::within_root;
 use crate::imports::Imports;
 use crate::report::{Diagnostic, Location, Report, Severity};
-use crate::{Access, Command, Ctx, DynCommand, Effect, Error, Meta, Progress};
+use crate::{
+    Access, Changes, Command, Ctx, DynCommand, Effect, Error, Meta, Progress, Render, Status,
+    changed,
+};
 
 /// The workspace-relative paths selected for a check, or the root when empty.
 #[derive(Args, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -29,6 +34,9 @@ pub(crate) struct CheckInput {
     #[command(flatten)]
     #[serde(flatten)]
     imports: Imports,
+    #[command(flatten)]
+    #[serde(flatten)]
+    baseline: Options,
 }
 
 pub trait Check: Command<Output = Report> {
@@ -53,23 +61,49 @@ impl fmt::Debug for dyn DynCheck {
 
 pub(crate) struct CheckAll;
 
+#[derive(Debug, JsonSchema, Serialize)]
+#[serde(transparent)]
+pub(crate) struct CheckOutput {
+    report: Report,
+    #[serde(skip)]
+    changes: Option<Changes>,
+}
+
+impl Render for CheckOutput {
+    fn render(&self, out: &mut dyn Write) -> io::Result<()> {
+        self.report.render(out)
+    }
+
+    fn status(&self) -> Status {
+        self.report.status()
+    }
+
+    fn report(&self) -> Option<&Report> {
+        Some(&self.report)
+    }
+
+    fn changes(&self) -> Option<&Changes> {
+        self.changes.as_ref()
+    }
+}
+
 impl Command for CheckAll {
     type Input = CheckInput;
-    type Output = Report;
+    type Output = CheckOutput;
 
     const META: Meta = Meta {
         path: &["check"],
         summary: "Run registered checks",
         toolset: None,
-        effect: Effect::ReadOnly,
+        effect: Effect::Writes { destructive: false },
         idempotent: true,
-        programs: &[],
+        programs: &["git"],
         version: 1,
         examples: &["check"],
     };
 
-    fn run(&self, ctx: &Ctx, input: CheckInput) -> Result<Report, Error> {
-        let scope = Scope {
+    fn run(&self, ctx: &Ctx, input: CheckInput) -> Result<CheckOutput, Error> {
+        let mut scope = Scope {
             paths: input
                 .scope
                 .paths
@@ -77,48 +111,97 @@ impl Command for CheckAll {
                 .map(|path| workspace_path(ctx, path))
                 .collect::<Result<_, _>>()?,
         };
-        let mut report = Report {
-            diagnostics: input.imports.read(ctx)?,
+        let explicit = Selection {
+            paths: &scope.paths,
+            exact: false,
         };
-        let checkers = ctx.checkers();
-        // Mutant (`mutant_check_skips_the_last_checker`): leave the last checker out.
-        let count = checkers.len().saturating_sub(usize::from(cfg!(
-            mutant = "mutant_check_skips_the_last_checker"
-        )));
-        for (index, checker) in checkers.iter().take(count).enumerate() {
-            ctx.execution().check()?;
-            let name = checker.meta().path.join(" ");
-            match checker.run_check(ctx, &scope) {
-                Ok(checked) => report.diagnostics.extend(checked.diagnostics),
-                Err(Error::Cancelled) => return Err(Error::Cancelled),
-                Err(error) => {
-                    // Mutant (`mutant_check_stops_at_a_failure`): return the first error.
-                    if cfg!(mutant = "mutant_check_stops_at_a_failure") {
-                        return Err(error);
-                    }
-                    report.diagnostics.push(Diagnostic {
-                        location: Location::File {
-                            path: ".".into(),
-                            span: None,
-                        },
-                        severity: Severity::Error,
-                        code: "check/checker-failed".into(),
-                        message: format!("checker `{name}` failed: {error}"),
-                        fix: None,
-                        provenance: None,
-                    });
+        let changed = input
+            .baseline
+            .changed_from
+            .as_deref()
+            .map(|reference| {
+                let mut paths = changed::paths(ctx, reference)?;
+                if !cfg!(mutant = "mutant_check_ignores_changed_selection") {
+                    paths.retain(|path| explicit.includes(path));
                 }
-            }
-            ctx.execution().report(Progress {
-                completed: (index + 1) as u64,
-                total: Some(count as u64),
-                message: &name,
-            });
+                Ok::<_, Error>(paths)
+            })
+            .transpose()?;
+        if let Some(changed) = &changed {
+            scope.paths = changed
+                .iter()
+                .filter(|path| ctx.root().join(path).exists())
+                .cloned()
+                .collect();
         }
-        ctx.execution().check()?;
+        let selection = changed.as_deref().map_or(
+            Selection {
+                paths: &scope.paths,
+                exact: false,
+            },
+            |paths| Selection { paths, exact: true },
+        );
+        let diagnostics = input
+            .imports
+            .read(ctx)?
+            .into_iter()
+            .filter(|diagnostic| {
+                let path = std::path::Path::new(diagnostic.location.path());
+                path == std::path::Path::new(".") || selection.includes(path)
+            })
+            .collect();
+        let filter = Filter::new(ctx, selection, &input.baseline)?;
+        let mut report = Report { diagnostics };
+        if changed.is_none() || !scope.paths.is_empty() {
+            collect(ctx, &scope, &mut report)?;
+        }
+        let baseline = filter.apply(&mut report)?;
         report.sort();
-        Ok(report)
+        Ok(CheckOutput {
+            report,
+            changes: baseline.map(|change| Changes(vec![change])),
+        })
     }
+}
+
+fn collect(ctx: &Ctx, scope: &Scope, report: &mut Report) -> Result<(), Error> {
+    let checkers = ctx.checkers();
+    // Mutant (`mutant_check_skips_the_last_checker`): leave the last checker out.
+    let count = checkers.len().saturating_sub(usize::from(cfg!(
+        mutant = "mutant_check_skips_the_last_checker"
+    )));
+    for (index, checker) in checkers.iter().take(count).enumerate() {
+        ctx.execution().check()?;
+        let name = checker.meta().path.join(" ");
+        match checker.run_check(ctx, scope) {
+            Ok(checked) => report.diagnostics.extend(checked.diagnostics),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(error) => {
+                // Mutant (`mutant_check_stops_at_a_failure`): return the first error.
+                if cfg!(mutant = "mutant_check_stops_at_a_failure") {
+                    return Err(error);
+                }
+                report.diagnostics.push(Diagnostic {
+                    location: Location::File {
+                        path: ".".into(),
+                        span: None,
+                    },
+                    severity: Severity::Error,
+                    code: "check/checker-failed".into(),
+                    message: format!("checker `{name}` failed: {error}"),
+                    fix: None,
+                    provenance: None,
+                });
+            }
+        }
+        ctx.execution().report(Progress {
+            completed: (index + 1) as u64,
+            total: Some(count as u64),
+            message: &name,
+        });
+    }
+    ctx.execution().check()?;
+    Ok(())
 }
 
 fn workspace_path(ctx: &Ctx, path: PathBuf) -> Result<PathBuf, Error> {

@@ -93,12 +93,25 @@ Run a report producer from that workspace when its output contains relative path
 
 Adopting a linter on an old repository fails without two things:
 
-- a **baseline** -- the findings that exist today are recorded and do not fail CI; only
-  new ones do;
-- a **changed-files mode** -- in a pull request, only what it touched is checked.
+- `tinker check --baseline FILE` accepts the recorded findings by rule, file, and
+  normalized-source fingerprint. `--update-baseline` records the current findings
+  in that file, the path configured as `[check].baseline`, or `tinker-baseline.json`
+  when no path was chosen. Use `--dry-run` to preview an update. A stale entry in the
+  files being checked is reported.
+- `tinker check --changed-from REF` checks paths changed since Git's merge base
+  with the ref, including working-tree and untracked changes. An explicit path
+  selection narrows that set. A scoped baseline update preserves entries from files
+  outside the selection.
 
-A suppression names its reason, and a suppression whose finding no longer exists is
-itself reported.
+An aggregate check also honors a rule and file exception declared in
+`tinker.toml`. It reports unused suppressions for the selected files.
+
+```toml
+[[check.suppressions]]
+rule = "example/legacy-syntax"
+path = "fixtures/legacy.yaml"
+reason = "The migration still reads this format"
+```
 
 ## Fixes
 
