@@ -17,9 +17,10 @@ layer = "bin"
 dist = true
 
 [features]
-default = ["action", "coverage", "image", "l10n", "lint", "mcp", "shader", "svg"]
+default = ["action", "coverage", "gltf", "image", "l10n", "lint", "mcp", "shader", "svg"]
 action = ["dep:clap", "dep:tinker_action"]
 coverage = ["dep:tinker_coverage"]
+gltf = ["dep:tinker_gltf"]
 image = ["dep:tinker_image"]
 l10n = ["dep:tinker_l10n"]
 lint = ["dep:tinker_lint"]
@@ -36,6 +37,7 @@ clap = { workspace = true, optional = true }
 tinker_action = { path = "../tinker_action", optional = true }
 tinker_core = { path = "../tinker_core" }
 tinker_coverage = { path = "../tinker_coverage", optional = true }
+tinker_gltf = { path = "../tinker_gltf", optional = true }
 tinker_image = { path = "../tinker_image", optional = true }
 tinker_l10n = { path = "../tinker_l10n", optional = true }
 tinker_lint = { path = "../tinker_lint", optional = true }

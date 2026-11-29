@@ -1,0 +1,35 @@
+[package]
+name = "tinker_gltf"
+description = "Analysis, checks and optimization for glTF models."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.tinker]
+layer = "domain"
+
+[dependencies]
+base64.workspace = true
+clap.workspace = true
+gltf = { version = "1.4.1", default-features = false, features = ["extensions", "extras", "names", "utils"] }
+meshoptimizer = { package = "meshopt-pure", version = "1.3.0", default-features = false }
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tinker_core = { path = "../tinker_core" }
+
+[dev-dependencies]
+datatest-stable.workspace = true
+insta.workspace = true
+tinker_testkit.workspace = true
+
+[[test]]
+name = "fixtures"
+harness = false
+
+[lints]
+workspace = true
