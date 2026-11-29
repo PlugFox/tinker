@@ -7,3 +7,6 @@ extend-exclude = ["crates/tinker_svg/assets/DejaVuSans.ttf"]
 
 [default.extend-words]
 ratatui = "ratatui"  # the terminal UI library of the TUI (D-004), not a misspelt dish
+
+[default.extend-identifiers]
+flate2 = "flate2"  # the Rust compression interface used by the PNG optimizer

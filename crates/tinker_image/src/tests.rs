@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tinker_core::{Exit, GROUPS, Registry, builtin, cli};
 
-fn registry() -> Registry {
+pub(super) fn registry() -> Registry {
     let mut registry = Registry::new(GROUPS);
     builtin::register(&mut registry);
     crate::register(&mut registry);

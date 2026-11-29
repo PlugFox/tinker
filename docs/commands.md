@@ -146,6 +146,14 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   and checks the dimensions of every discovered density against the base. An unused
   asset warning means no static reference was found. Dynamically assembled names or
   consumers in other packages may still use the asset.
+- `tinker image optimize [PATH...]` rewrites PNG, JPEG and WebP files when the
+  result is smaller. `--dry-run` previews the proposal. The report includes the
+  before and after size per file and the total bytes saved. Aggregate
+  `tinker check --diff` previews the same safe fixes and `--fix` applies them.
+  Identical input bytes share a cache entry. JPEG and WebP image data are kept intact.
+  PNG image data can be recompressed without changing decoded samples. The optimizer
+  keeps orientation, colour information and animation frames and verifies decoded
+  pixels before proposing a replacement.
 
 - **Checks.**
   - Budgets per path glob: a landing page's images are not a test fixture's.
@@ -161,7 +169,7 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
     background.
   - Duplicates: the same picture under two names (perceptual hash).
   - Text baked into a raster cannot be translated (OCR or a vision model; optional).
-- **Fixes.** Lossless optimization (oxipng) and metadata stripping are safe fixes; format
+- **Fixes.** Lossless optimization and metadata stripping are safe fixes. Format
   conversion and generated variants change pixels and are unsafe ones (docs/check.md).
 - **Texture atlases.** Sprites packed into pages with padding and edge extrusion so mip
   levels do not bleed, premultiplied alpha, then encoded to KTX2 with Basis Universal

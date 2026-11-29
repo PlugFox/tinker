@@ -10,6 +10,7 @@ use tinker_core::{
 };
 
 use crate::finding;
+use crate::optimize::{self, Visual};
 use crate::raster::{self, Raster, Signature};
 use crate::store::{self, Icon};
 
@@ -84,23 +85,30 @@ impl Command for ImageCheck {
                 || kinds.is_some_and(|kinds| kinds.contains(&Icon::AppStore));
             let validate_adaptive = matches_glob(&adaptive, &name)
                 || kinds.is_some_and(|kinds| kinds.contains(&Icon::Adaptive));
-            let result = raster::inspect(ctx, path, |byte_count, raster| {
-                let mut findings = Vec::new();
-                for (matcher, budget) in &budgets {
-                    if matcher.is_match(&name) {
-                        findings.extend(budget.check(&name, byte_count, raster.dimensions()));
+            let result = raster::read_bytes(ctx, path).and_then(|original| {
+                let measured = raster::inspect(ctx, &original, |raster| {
+                    let mut findings = Vec::new();
+                    for (matcher, budget) in &budgets {
+                        if matcher.is_match(&name) {
+                            findings.extend(budget.check(
+                                &name,
+                                original.len() as u64,
+                                raster.dimensions(),
+                            ));
+                        }
                     }
-                }
-                check_format(&name, &raster, &mut findings);
-                if validate_store {
-                    findings.extend(store::app_store(&name, &raster));
-                }
-                if validate_adaptive {
-                    findings.extend(store::adaptive_raster(&name, &raster));
-                }
-                (findings, raster.signature())
+                    check_format(&name, &raster, &mut findings);
+                    if validate_store {
+                        findings.extend(store::app_store(&name, &raster));
+                    }
+                    if validate_adaptive {
+                        findings.extend(store::adaptive_raster(&name, &raster));
+                    }
+                    (findings, raster.signature(), Visual::capture(&raster))
+                })?;
+                Ok((original, measured))
             });
-            let (findings, signature) = match result {
+            let (original, (findings, signature, visual)) = match result {
                 Ok(measured) => measured,
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(error) => {
@@ -114,6 +122,7 @@ impl Command for ImageCheck {
                 }
             };
             diagnostics.extend(findings);
+            diagnostics.extend(optimize::finding_for(ctx, path, original, &visual)?);
             // Mutant (`mutant_image_duplicates_ignored`): never compare perceptual signatures.
             if !cfg!(mutant = "mutant_image_duplicates_ignored")
                 && let Some((first, distance)) = previous

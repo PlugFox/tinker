@@ -52,27 +52,26 @@ pub(crate) fn read_bytes(ctx: &Ctx, path: &Path) -> Result<Vec<u8>, Error> {
     Ok(bytes)
 }
 
-pub(crate) fn working_bytes(bytes: &[u8], bytes_per_pixel: u64) -> Result<u64, Error> {
-    let format = image::guess_format(bytes).map_err(decode_error)?;
-    let reader = reader(bytes, format);
-    let (width, height) = reader.into_dimensions().map_err(decode_error)?;
-    Ok(u64::from(width)
+pub(crate) fn working_bytes((width, height): (u32, u32), encoded_bytes: usize) -> u64 {
+    u64::from(width)
         .saturating_mul(u64::from(height))
-        .saturating_mul(bytes_per_pixel)
-        .saturating_add(bytes.len() as u64)
-        .saturating_add(1024 * 1024))
+        .saturating_mul(16)
+        .saturating_add(encoded_bytes as u64)
+        .saturating_add(1024 * 1024)
 }
 
 pub(crate) fn inspect<T: Send>(
     ctx: &Ctx,
-    path: &Path,
-    measure: impl FnOnce(u64, Raster) -> T + Send,
+    bytes: &[u8],
+    measure: impl FnOnce(Raster) -> T + Send,
 ) -> Result<T, Error> {
-    let bytes = read_bytes(ctx, path)?;
+    let format = image::guess_format(bytes).map_err(decode_error)?;
+    let dimensions = reader(bytes, format)
+        .into_dimensions()
+        .map_err(decode_error)?;
     // An RGBA16 buffer plus working space for resizing and metadata.
-    let memory = working_bytes(&bytes, 16)?;
-    ctx.cpu(memory, || {
-        decode(&bytes).map(|raster| measure(bytes.len() as u64, raster))
+    ctx.cpu(working_bytes(dimensions, bytes.len()), || {
+        decode(bytes).map(measure)
     })?
 }
 

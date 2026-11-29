@@ -14,12 +14,14 @@ These docs and this file are the agents' memory, kept for the agents' own use: u
 whenever something they say stops being true, without asking. `CLAUDE.md` only imports this
 file; edit this one.
 
-**Status: lint.** The CLI, MCP server and GitHub Action share the command registry.
+**Status: Flutter assets.** The CLI, MCP server and GitHub Action share the command registry.
 `tinker check` aggregates native and imported diagnostics, supports baselines and
 changed files, and can preview or apply rule fixes. `tinker_lint` runs configurable
-pattern rules for Dart, Rust, TypeScript, Python and YAML. The SVG commands check
-SVG assets and generate Flutter CustomPainters. See [docs/releases.md](docs/releases.md)
-for the release workflow and archive contract.
+pattern rules for Dart, Rust, TypeScript, Python and YAML. The asset commands check and
+optimize raster images, generate shader bindings and Flutter CustomPainters, and manage
+ARB localization bundles. The coverage commands merge line reports and measure changed
+lines, and the badge command reads numeric JSON output. See [docs/commands.md](docs/commands.md)
+for their contracts and [docs/releases.md](docs/releases.md) for the release workflow.
 `tinker_testkit` supports command fixtures, contract checks and slow tests. The design lives in
 docs/ and upcoming work in GitHub issues.
 

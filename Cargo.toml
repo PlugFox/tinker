@@ -76,6 +76,9 @@ usvg = { version = "0.50", default-features = false }
 
 # Raster image checks and Flutter asset manifests.
 globset = "0.4"
+base64 = "0.23"
+crc32fast = "1.5"
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 exif = { package = "kamadak-exif", version = "0.6" }
 kurbo = "0.13"

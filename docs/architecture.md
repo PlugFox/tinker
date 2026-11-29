@@ -1,7 +1,8 @@
 # Architecture
 
-The intended shape. The binary, core, test kit, `tinker_svg`, `tinker_action`, `tinker_mcp` and `xtask`
-exist. The remaining crates are planned in the issues.
+The CLI, GitHub Action and MCP server share a registry. The binary enables the lint, SVG,
+shader, image, localization and coverage domains by default. See `crates/tinker/Cargo.toml`
+for feature selection and the issues for future domains.
 
 ## Layers
 

@@ -182,7 +182,9 @@ fn dimensions(
     path: &Path,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<Option<(u32, u32)>, Error> {
-    match raster::inspect(ctx, path, |_, raster| raster.dimensions()) {
+    let result = raster::read_bytes(ctx, path)
+        .and_then(|bytes| raster::inspect(ctx, &bytes, |raster| raster.dimensions()));
+    match result {
         Ok(size) => Ok(Some(size)),
         Err(Error::Cancelled) => Err(Error::Cancelled),
         Err(error) => {

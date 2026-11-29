@@ -1,0 +1,37 @@
+# #40: Lossless optimization, cache, and scoped safe fixes.
+
+[[mutant]]
+name = "mutant_image_png_recompression_disabled"
+breaks = "uncompressed PNG image data is unchanged"
+package = "tinker_image"
+test = "optimize::tests::png_recompression_shrinks_an_uncompressed_image_without_changing_pixels"
+
+[[mutant]]
+name = "mutant_image_optimizer_leaves_exif"
+breaks = "EXIF GPS survives metadata stripping"
+package = "tinker_image"
+test = "optimize::tests::metadata_strips_gps_and_keeps_orientation_profiles_and_pixels_in_all_formats"
+
+[[mutant]]
+name = "mutant_image_optimizer_drops_orientation"
+breaks = "an oriented image cannot be safely optimized"
+package = "tinker_image"
+test = "optimize::tests::metadata_strips_gps_and_keeps_orientation_profiles_and_pixels_in_all_formats"
+
+[[mutant]]
+name = "mutant_image_optimization_cache_bypassed"
+breaks = "optimization results never enter or hit the content cache"
+package = "tinker_image"
+test = "optimize::tests::content_cache_shares_identical_inputs_and_rejects_different_pixels"
+
+[[mutant]]
+name = "mutant_image_optimizer_wrong_savings"
+breaks = "the total does not include individual file savings"
+package = "tinker_image"
+test = "optimize::tests::optimize_previews_reports_and_applies_totals_under_normal_cli_dispatch"
+
+[[mutant]]
+name = "mutant_image_optimizer_no_aggregate_fix"
+breaks = "aggregate check finds a lossless proposal but exposes no safe fix"
+package = "tinker_image"
+test = "optimize::tests::aggregate_safe_fixes_respect_the_selected_paths_and_preview"

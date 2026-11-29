@@ -91,7 +91,10 @@ reflection packs float uniforms into a backend buffer and reflects its physical 
 | roxmltree | MIT OR Apache-2.0 | depend | original SVG elements, attributes and positions for `svg check` |
 | Flutter SDK | BSD-3-Clause | run (dev) | analyzing generated Flutter painters |
 | image, image-webp | MIT OR Apache-2.0 | depend | decoding and encoding raster formats |
-| oxipng | MIT | depend | lossless PNG optimization |
+| flate2 | MIT OR Apache-2.0 | depend | lossless PNG recompression |
+| zlib-rs | Zlib | depend | the Rust backend used by flate2 |
+| crc32fast | MIT OR Apache-2.0 | depend | checksums for rewritten PNG chunks |
+| base64 | MIT OR Apache-2.0 | depend | binary optimization cache values |
 | kamadak-exif | BSD-2-Clause | depend | reading EXIF |
 | moxcms | BSD-3-Clause OR Apache-2.0 | depend | identifying embedded colour profiles in Rust |
 | globset | MIT OR Unlicense | depend | workspace-relative image budget patterns |
@@ -106,6 +109,9 @@ reflection packs float uniforms into a backend buffer and reflects its physical 
 | rustybuzz | MIT | depend | badge glyph shaping and advance |
 | [DejaVu Sans 2.37](https://github.com/dejavu-fonts/dejavu-fonts/releases/tag/version_2_37) | Bitstream Vera and Arev licences | embed | badge font, with notices in `LICENSE` |
 | Shields.io badge style | CC0-1.0 | idea | the look of badges |
+
+The optimizer uses the Rust zlib backend because recent oxipng releases require
+native libdeflate even when configured to compress with Zopfli.
 
 ## gltf
 

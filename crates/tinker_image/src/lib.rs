@@ -2,6 +2,7 @@
 
 mod check;
 mod flutter;
+mod optimize;
 mod raster;
 mod store;
 
@@ -13,6 +14,7 @@ use tinker_core::{Diagnostic, Location, Registry, Severity};
 pub fn register(registry: &mut Registry) {
     registry.add_check(check::ImageCheck);
     registry.add_check(flutter::AssetsCheck);
+    registry.add(optimize::ImageOptimize);
 }
 
 fn finding(path: &str, severity: Severity, code: &str, message: impl Into<String>) -> Diagnostic {
