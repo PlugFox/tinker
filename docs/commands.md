@@ -14,7 +14,7 @@ Provisional: each command's issue fixes its path. A path reads namespace, group,
 |---|---|---|
 | `commands`, `doctor`, `check [path]` | `tinker_core` | #11 #14 #15 |
 | `mcp`, `tui` | `tinker_mcp`, `tinker_tui` | #18 #19 |
-| `dart lint check [path]`, `dart lint rules`; `rust`, `ts`, `python lint ...` alike | `tinker_lint` | #22 #25 #26 |
+| `dart lint check [path]...`, `dart lint rules`, also under `rust`, `ts`, `python` and `yaml` | `tinker_lint` | #22 #25 #26 |
 | `flutter generate svg2canvas <svg> -o <dart>` | `tinker_svg` | #36 |
 | `svg check [path]... [--icon]`, `svg outline [path]`, `svg generate badge ...` | `tinker_svg` | #37 #55 #38 |
 | `flutter generate shader-uniforms <frag> -o <dart>` | `tinker_shader` | #31 |

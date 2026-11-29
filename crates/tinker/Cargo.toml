@@ -17,7 +17,8 @@ layer = "bin"
 dist = true
 
 [features]
-default = ["mcp", "svg"]
+default = ["lint", "mcp", "svg"]
+lint = ["dep:tinker_lint"]
 mcp = ["dep:clap", "dep:tinker_mcp"]
 svg = ["dep:tinker_svg"]
 
@@ -28,6 +29,7 @@ path = "src/main.rs"
 [dependencies]
 clap = { workspace = true, optional = true }
 tinker_core = { path = "../tinker_core" }
+tinker_lint = { path = "../tinker_lint", optional = true }
 tinker_mcp = { workspace = true, optional = true }
 tinker_svg = { path = "../tinker_svg", optional = true }
 

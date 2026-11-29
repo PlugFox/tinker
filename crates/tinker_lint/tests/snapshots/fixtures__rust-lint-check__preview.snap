@@ -1,0 +1,8 @@
+---
+source: crates/tinker_lint/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+example.rs:2:5: warning[draft-call]: Draft calls are still under review.
+0 errors, 1 warning

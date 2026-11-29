@@ -1,0 +1,6 @@
+id: draft-call
+language: rust
+rule:
+  pattern: draft_call()
+message: Draft calls are still under review.
+provenance: Synthetic preview rule.

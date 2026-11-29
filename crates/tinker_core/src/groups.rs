@@ -8,6 +8,14 @@ pub struct Group {
 
 pub const GROUPS: &[Group] = &[
     Group {
+        path: &["dart"],
+        about: "Dart source tools",
+    },
+    Group {
+        path: &["dart", "lint"],
+        about: "Configured Dart pattern rules",
+    },
+    Group {
         path: &["flutter"],
         about: "Flutter apps: code generated from assets, checks, a running app",
     },
@@ -18,5 +26,37 @@ pub const GROUPS: &[Group] = &[
     Group {
         path: &["svg"],
         about: "SVG files: checks and conversions",
+    },
+    Group {
+        path: &["python"],
+        about: "Python source tools",
+    },
+    Group {
+        path: &["python", "lint"],
+        about: "Configured Python pattern rules",
+    },
+    Group {
+        path: &["rust"],
+        about: "Rust source tools",
+    },
+    Group {
+        path: &["rust", "lint"],
+        about: "Configured Rust pattern rules",
+    },
+    Group {
+        path: &["ts"],
+        about: "TypeScript and TSX source tools",
+    },
+    Group {
+        path: &["ts", "lint"],
+        about: "Configured TypeScript and TSX pattern rules",
+    },
+    Group {
+        path: &["yaml"],
+        about: "YAML source tools",
+    },
+    Group {
+        path: &["yaml", "lint"],
+        about: "Configured YAML pattern rules",
     },
 ];

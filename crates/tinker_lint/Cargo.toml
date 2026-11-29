@@ -1,0 +1,36 @@
+[package]
+name = "tinker_lint"
+description = "Workspace pattern rules for Dart, Rust, TypeScript, Python and YAML."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+autotests = false
+
+[package.metadata.tinker]
+layer = "domain"
+
+[dependencies]
+ast-grep-config.workspace = true
+ast-grep-core.workspace = true
+clap.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tinker_core = { path = "../tinker_core" }
+tinker_syntax = { workspace = true, features = ["dart", "rust", "typescript", "python", "yaml"] }
+
+[dev-dependencies]
+datatest-stable.workspace = true
+insta.workspace = true
+tempfile.workspace = true
+tinker_testkit.workspace = true
+
+[[test]]
+name = "fixtures"
+harness = false
+
+[lints]
+workspace = true

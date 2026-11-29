@@ -58,7 +58,7 @@ How a project may be used:
 | Project | Licence | Use | For |
 |---|---|---|---|
 | tree-sitter | MIT | depend | shared C runtime for syntax trees and queries |
-| ast-grep (`ast-grep-core`, `ast-grep-language`) | MIT | depend | pattern rules and feature-selected adapters for Dart, Rust, TypeScript, Python and YAML |
+| ast-grep (`ast-grep-core`, `ast-grep-config`, `ast-grep-language`) | MIT | depend | pattern matching, YAML rule compilation and feature-selected language adapters |
 | tree-sitter-dart, tree-sitter-rust, tree-sitter-typescript, tree-sitter-python, tree-sitter-yaml | MIT | depend | generated C grammar tables and C scanners selected through ast-grep |
 | Ruff | MIT | idea | safe and unsafe fixes, preview rules, checks against real repositories |
 | oxc, Biome | MIT / MIT OR Apache-2.0 | idea | fast multi-language linting in Rust |

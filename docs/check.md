@@ -30,6 +30,36 @@ Semantic rules that need types are out of reach of tree-sitter: they belong to t
 language's own analyzer (a Dart analyzer plugin, clippy, a TypeScript type-aware linter),
 and tinker reads that analyzer's output instead (below).
 
+### Project pattern rules
+
+Set `rule_dirs` in `tinker.toml` to the workspace directories that hold your rule files.
+Each `.yaml` or `.yml` file can hold one or more YAML documents. Rule IDs are unique
+across the project and become the diagnostic codes.
+
+```toml
+[lint]
+rule_dirs = ["rules"]
+preview = true
+```
+
+A rule declares a language, a message and its provenance. Write a top-level `pattern`
+for a simple ast-grep match or a `rule` object for a compound match. Use ast-grep's
+`constraints` to refine metavariables. Omitted severity defaults to `warning`. The
+accepted levels are `error`, `warning`, `info`, `hint` and `off`. Hints use informational
+diagnostics. A YAML lint check skips the files configured as rule definitions.
+
+Run `tinker rust lint check [PATH]...` to check selected files or the whole workspace.
+The same commands exist under `dart`, `ts`, `python` and `yaml`. TypeScript and TSX rules
+select their own grammar. Each checker joins `tinker check`. A direct check also accepts
+`--preview`. Aggregate checks read the project setting. Rules default to preview and
+`preview: false` marks a stable rule. The corresponding `lint rules` command lists both
+active and inactive rules with their provenance and rewrite applicability.
+
+A `fix` stores a proposed edit on the diagnostic. If a rule offers alternative fixes,
+the diagnostic carries the first one. Rule authors may declare
+`applicability: safe` for a behavior-preserving fix. An omitted applicability is
+`unsafe`. These checks are read-only.
+
 ## Where rules come from
 
 (D-016)

@@ -1,0 +1,30 @@
+---
+source: crates/tinker_lint/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+[
+  {
+    "id": "a-stable",
+    "language": "Rust",
+    "severity": "info",
+    "message": "Inspect stable calls.",
+    "provenance": "Synthetic stable example.",
+    "source": "rules/catalog.yaml",
+    "preview": false,
+    "enabled": true,
+    "applicability": "safe"
+  },
+  {
+    "id": "z-preview",
+    "language": "Rust",
+    "severity": "warning",
+    "message": "Inspect draft calls.",
+    "provenance": "Synthetic preview example.",
+    "source": "rules/catalog.yaml",
+    "preview": true,
+    "enabled": false,
+    "applicability": "unsafe"
+  }
+]

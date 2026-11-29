@@ -1,0 +1,48 @@
+---
+source: crates/tinker_lint/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 1
+--- stdout
+{
+  "diagnostics": [
+    {
+      "location": {
+        "kind": "file",
+        "path": "src/matched.rs",
+        "span": {
+          "start": {
+            "line": 2,
+            "column": 16
+          },
+          "end": {
+            "line": 2,
+            "column": 27
+          }
+        }
+      },
+      "severity": "error",
+      "code": "replace-number-call",
+      "message": "Use new_name for 3.",
+      "fix": [
+        {
+          "kind": "edit",
+          "path": "src/matched.rs",
+          "edits": [
+            {
+              "start": 28,
+              "end": 39,
+              "text": "new_name(3)"
+            }
+          ]
+        }
+      ],
+      "provenance": "Synthetic fixture for a number-only replacement."
+    }
+  ],
+  "counts": {
+    "errors": 1,
+    "warnings": 0,
+    "infos": 0
+  }
+}

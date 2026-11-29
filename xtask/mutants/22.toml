@@ -1,0 +1,31 @@
+# #22: syntax pattern lint, rule configuration and proposed edits.
+
+[[mutant]]
+name = "mutant_lint_rule_dirs_ignored"
+breaks = "configured rule directories are not loaded"
+package = "tinker_lint"
+test = "tests::configured_rules_apply_their_constraints_and_keep_source_locations"
+
+[[mutant]]
+name = "mutant_lint_constraints_ignored"
+breaks = "matches bypass the rule's metavariable constraints"
+package = "tinker_lint"
+test = "tests::configured_rules_apply_their_constraints_and_keep_source_locations"
+
+[[mutant]]
+name = "mutant_lint_previews_always_run"
+breaks = "preview rules run without an explicit opt-in"
+package = "tinker_lint"
+test = "tests::previews_are_opt_in_in_the_command_and_project_configuration"
+
+[[mutant]]
+name = "mutant_lint_fix_dropped"
+breaks = "a matched rule omits its proposed rewrite"
+package = "tinker_lint"
+test = "tests::a_rewrite_proposes_an_exact_edit_without_writing"
+
+[[mutant]]
+name = "mutant_lint_not_aggregated"
+breaks = "the direct lint command is absent from aggregate checks"
+package = "tinker_lint"
+test = "tests::a_registered_lint_produces_the_same_aggregate_report"

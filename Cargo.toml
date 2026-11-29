@@ -73,7 +73,10 @@ roxmltree = "0.21"
 usvg = { version = "0.50", default-features = false }
 
 # Shared concrete syntax trees. ast-grep-language 0.51 uses the same tree-sitter 0.27 runtime.
+ast-grep-config = "0.51.3"
+ast-grep-core = "0.51.3"
 ast-grep-language = { version = "0.51.3", default-features = false }
+tinker_syntax = { path = "crates/tinker_syntax" }
 tree-sitter = "0.27.2"
 tree-sitter-glsl = "0.2.0"
 tree-sitter-wgsl-bevy = "0.1.4"

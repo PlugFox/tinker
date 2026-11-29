@@ -1,0 +1,11 @@
+id: replace-number-call
+language: rust
+pattern: old_name($VALUE)
+constraints:
+  VALUE:
+    kind: integer_literal
+message: Use new_name for $VALUE.
+severity: error
+fix: new_name($VALUE)
+provenance: Synthetic fixture for a number-only replacement.
+preview: false

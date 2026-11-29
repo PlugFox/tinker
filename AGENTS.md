@@ -17,6 +17,8 @@ file; edit this one.
 **Status: foundation.** The typed command and registry exist, and the CLI exposes
 `tinker check`, `tinker commands`, `tinker doctor`, `tinker flutter generate svg2canvas`
 and `tinker svg check`. The same registry powers `tinker mcp` over stdio.
+`tinker_lint` adds configurable pattern checks and rule listings for Dart, Rust,
+TypeScript, Python and YAML.
 `tinker_testkit` supports command fixtures, contract checks and slow tests. The design lives in
 docs/ and upcoming work in GitHub issues.
 

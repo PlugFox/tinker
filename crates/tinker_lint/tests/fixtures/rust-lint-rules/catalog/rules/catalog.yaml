@@ -1,0 +1,16 @@
+id: z-preview
+language: rust
+pattern: draft_call()
+message: Inspect draft calls.
+provenance: Synthetic preview example.
+fix: replacement()
+---
+id: a-stable
+language: rust
+pattern: stable_call()
+message: Inspect stable calls.
+provenance: Synthetic stable example.
+preview: false
+severity: info
+fix: replacement()
+applicability: safe
