@@ -1,0 +1,5 @@
+[gltf.check]
+profile = "preview"
+
+[gltf.check.profiles.preview]
+max_triangles = 0

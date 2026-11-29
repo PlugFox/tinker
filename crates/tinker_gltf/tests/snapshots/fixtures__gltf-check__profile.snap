@@ -1,0 +1,8 @@
+---
+source: crates/tinker_gltf/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 1
+--- stdout
+model.gltf#/scenes/0: error[gltf/budget-triangles]: active scene uses 1 triangle, exceeding the limit of 0 for profile `preview`
+1 error, 0 warnings

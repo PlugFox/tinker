@@ -1,0 +1,71 @@
+[[mutant]]
+name = "mutant_gltf_model_budget_ignored"
+breaks = "Scene vertex, triangle and draw budgets are ignored"
+package = "tinker_gltf"
+test = "check::tests::active_scene_and_lod_profiles_count_instances_and_topology"
+
+[[mutant]]
+name = "mutant_gltf_lod_ignored"
+breaks = "LOD budgets count the highest detail even when checking a lower level"
+package = "tinker_gltf"
+test = "check::tests::active_scene_and_lod_profiles_count_instances_and_topology"
+
+[[mutant]]
+name = "mutant_gltf_alternative_textures_ignored"
+breaks = "Only core texture sources are inspected"
+package = "tinker_gltf"
+test = "check::tests::texture_profiles_read_alternate_sources_and_required_extensions"
+
+[[mutant]]
+name = "mutant_gltf_texture_budget_ignored"
+breaks = "Texture width and height budgets are ignored"
+package = "tinker_gltf"
+test = "check::tests::texture_profiles_read_alternate_sources_and_required_extensions"
+
+[[mutant]]
+name = "mutant_gltf_texture_format_ignored"
+breaks = "Every texture encoding is allowed"
+package = "tinker_gltf"
+test = "check::tests::texture_profiles_read_alternate_sources_and_required_extensions"
+
+[[mutant]]
+name = "mutant_gltf_required_extension_ignored"
+breaks = "Required extensions absent from the target are allowed"
+package = "tinker_gltf"
+test = "check::tests::texture_profiles_read_alternate_sources_and_required_extensions"
+
+[[mutant]]
+name = "mutant_gltf_joint_budget_ignored"
+breaks = "Every number of joints per vertex is allowed"
+package = "tinker_gltf"
+test = "check::tests::joint_budget_counts_nonzero_influences_from_each_joint_set"
+
+[[mutant]]
+name = "mutant_gltf_unused_ignored"
+breaks = "Unused node, material and accessor definitions are skipped"
+package = "tinker_gltf"
+test = "check::tests::unused_definitions_respect_core_and_known_extension_references"
+
+[[mutant]]
+name = "mutant_gltf_tangents_ignored"
+breaks = "Normal-mapped primitives can omit tangents without a finding"
+package = "tinker_gltf"
+test = "check::tests::tangent_and_root_policies_apply_only_as_configured"
+
+[[mutant]]
+name = "mutant_gltf_degenerate_ignored"
+breaks = "Degenerate faces are ignored"
+package = "tinker_gltf"
+test = "check::tests::triangle_lists_strips_and_fans_report_exact_degenerate_counts"
+
+[[mutant]]
+name = "mutant_gltf_root_transform_ignored"
+breaks = "Requested root scale and up-axis policies are ignored"
+package = "tinker_gltf"
+test = "check::tests::tangent_and_root_policies_apply_only_as_configured"
+
+[[mutant]]
+name = "mutant_gltf_validator_findings_ignored"
+breaks = "Official validation findings are discarded"
+package = "tinker_gltf"
+test = "check::validator::tests::official_messages_keep_codes_severity_and_pointers"
