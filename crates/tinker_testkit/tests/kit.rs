@@ -146,6 +146,43 @@ fn the_temporary_root_is_replaced_in_the_outcome() {
 }
 
 #[test]
+fn a_cmd_file_cannot_override_the_temporary_root() {
+    let case = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    for separator in [" ", "="] {
+        fs::write(
+            case.path().join("cmd"),
+            format!(
+                "svg fixture-write --root{separator}\"{}\"\n",
+                elsewhere.path().display()
+            ),
+        )
+        .unwrap();
+        let result = std::panic::catch_unwind(|| cli(register, case.path()));
+        assert!(!elsewhere.path().join("out.txt").exists());
+        let panic = result.expect_err("accepted a fixture workspace override");
+        let message = panic.downcast_ref::<String>().unwrap();
+        assert!(
+            message.contains("the fixture runner supplies --root"),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn a_cmd_file_can_pass_root_as_a_literal_argument() {
+    let case = tempfile::tempdir().unwrap();
+    fs::write(
+        case.path().join("cmd"),
+        "svg fixture-read --repeats 1 -- --root\n",
+    )
+    .unwrap();
+    let outcome = cli(register, case.path());
+    assert_eq!(outcome.exit, Exit::Success, "{outcome}");
+    assert_eq!(outcome.stdout, "--root\n");
+}
+
+#[test]
 fn json_and_the_command_line_give_the_same_outcome() {
     let case = fixture("svg/fixture-read/quoted");
     let from_cli = cli(register, &case);

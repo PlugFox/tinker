@@ -78,6 +78,15 @@ pub fn cli(register: fn(&mut Registry), case: &Path) -> Outcome {
         line.unwrap_or_else(|| panic!("{}/cmd must contain one nonempty line", case.display()));
     let args =
         words(line).unwrap_or_else(|error| panic!("invalid {}/cmd: {error}", case.display()));
+    // Clap lets a global option at a deeper command level override an earlier occurrence.
+    assert!(
+        !args
+            .iter()
+            .take_while(|arg| arg.as_str() != "--")
+            .any(|arg| arg == "--root" || arg.starts_with("--root=")),
+        "invalid {}/cmd: the fixture runner supplies --root",
+        case.display()
+    );
 
     run_case(case, |root, stdout, stderr| {
         let args = [

@@ -184,7 +184,8 @@ and its dependencies again:
 
 - **The test kit** (`tinker_testkit`, a dev-only lib) registers the core built-ins and the
   crate's commands. Both runners use a temporary copy of the inputs. `cli` runs the command
-  line after `tinker` from the one-line `cmd` file. Double quotes group words.
+  line after `tinker` from the one-line `cmd` file. Double quotes group words. The fixture
+  runner supplies `--root` and treats a second workspace root as a malformed fixture.
   `json` runs the command at the given path with JSON input and renders its output as text.
   The outcome replaces the temporary root in both streams with `[ROOT]` and lists file
   paths in order with forward slashes. It records changed text in full and binary file sizes.
