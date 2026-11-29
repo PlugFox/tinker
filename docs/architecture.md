@@ -71,10 +71,11 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
   `tinker doctor` checks, a version that is part of the cache key, and examples -- the first a
   minimal command line, which the contract test parses (below).
 - **A writing command** returns what it would change -- edits, files to replace, files to
-  create -- as `Changes`, and the frontend decides whether to apply it (D-014). `Ctx` has no
-  way to write, so a command cannot forget the rule. The same output is a diff in the CLI, a
-  preview in the TUI, a suggestion in a pull request; the CLI applies it when the call says so
-  (`-o`, `--fix`), the MCP server only with `apply: true`.
+  create -- as [`Changes`](../crates/tinker_core/src/changes.rs), and the frontend decides
+  whether to apply it (D-014). The CLI applies the changes proposed by command arguments
+  such as `-o` and `--fix`. It shows a diff with `--dry-run`. Applying changes validates the
+  whole set before writing and replaces each file atomically. The MCP server will apply
+  changes only with `apply: true`.
 - **A checking command** implements `Check`: its output is a report of diagnostics, and it
   joins `tinker check`, the baseline, SARIF and the Action without further code.
 - **Exit codes**: 0 success, 1 findings, 2 usage error, 3 a missing external program, 4 a
@@ -87,8 +88,8 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
 
 `Ctx` is what a command may touch:
 
-- the **workspace root** -- nothing is read outside it unless an input names a path explicitly,
-  and nothing is ever written outside it; paths in outputs are relative to it, with `/`;
+- the **workspace root** -- relative inputs resolve inside it. Explicit absolute reads may
+  reach outside it. Writes and walks stay inside the resolved root. Output paths use `/`;
 - the **cache** -- results keyed by a content hash (blake3) of the inputs, the options and
   the command's version, under `.tinker/cache/` at the workspace root (git-ignored) or a
   directory the caller names; CI keeps it between runs with its cache action;
@@ -96,8 +97,8 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
   output names its artifacts by path;
 - **progress and cancellation** -- a long command reports progress and stops when asked
   (the TUI's cancel key, an MCP cancellation, Ctrl-C);
-- a **walk** of the files under a path: gitignore-aware, `.tinker/` always skipped, its
-  result sorted so that an output never depends on the order threads finished in;
+- a **walk** of the files under a path. It applies local ignore rules and the standard
+  global Git excludes file, skips `.tinker/` at any depth, and sorts the results;
 - the **thread pools** (below);
 - the **lookup of external programs** (below).
 

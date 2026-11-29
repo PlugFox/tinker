@@ -7,6 +7,7 @@
 //! - the context a command runs in, with its workspace root and the registry's metadata.
 
 pub mod builtin;
+pub mod changes;
 pub mod cli;
 pub mod command;
 pub mod ctx;
@@ -14,9 +15,11 @@ pub mod error;
 pub mod groups;
 pub mod path;
 pub mod registry;
+mod walk;
 
+pub use changes::{Applied, Change, Changes, TextEdit};
 pub use command::{Command, DynCommand, DynOutput, Effect, Meta, Render};
-pub use ctx::Ctx;
+pub use ctx::{Access, Ctx};
 pub use error::{Error, Exit, Status};
 pub use groups::{GROUPS, Group};
 pub use registry::Registry;

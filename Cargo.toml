@@ -51,6 +51,11 @@ serde = { version = "1", features = ["derive"] }
 # Keep JSON key order the same in isolated and workspace builds.
 serde_json = { version = "1", features = ["preserve_order"] }
 
+# The workspace context resolves paths, walks files and previews changes.
+dunce = "1"
+ignore = "0.4"
+similar = "2"
+
 # The fixture and slow test harnesses (D-021).
 datatest-stable = "0.3"
 insta = "1"

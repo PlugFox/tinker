@@ -7,10 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::error::ErrorKind;
-use clap::{Arg, ArgMatches, Command, value_parser};
+use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 
-use crate::{Ctx, DynCommand, Error, Exit, Group, Registry};
+use crate::{Ctx, DynCommand, Error, Exit, Group, Registry, changes};
 
+const DRY_RUN: &str = "dry-run";
 const FORMAT: &str = "format";
 const ROOT: &str = "root";
 
@@ -25,6 +26,13 @@ pub fn command(registry: &Registry) -> Command {
     let mut root = group("tinker", "A Swiss-army knife for code, assets and agents.")
         .version(env!("CARGO_PKG_VERSION"))
         .arg(format.clone())
+        .arg(
+            Arg::new(DRY_RUN)
+                .long(DRY_RUN)
+                .global(true)
+                .action(ArgAction::SetTrue)
+                .help("Preview proposed file changes"),
+        )
         .arg(
             Arg::new(ROOT)
                 .long(ROOT)
@@ -107,7 +115,7 @@ pub fn run(
         }
     };
 
-    match dispatch(registry, &matches, stdout) {
+    match dispatch(registry, &matches, stdout, stderr) {
         Ok(exit) => exit,
         Err(error) => print_error(&error, stderr),
     }
@@ -117,6 +125,7 @@ fn dispatch(
     registry: &Registry,
     mut matches: &ArgMatches,
     stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
 ) -> Result<Exit, Error> {
     let mut path = Vec::new();
     while let Some((name, child)) = matches.subcommand() {
@@ -141,14 +150,38 @@ fn dispatch(
     .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
     let output = command.run_matches(&ctx, matches)?;
 
-    if matches
+    let json = matches
         .get_one::<String>(FORMAT)
-        .is_some_and(|format| format == "json")
-    {
+        .is_some_and(|format| format == "json");
+    // Mutant (`mutant_cli_dry_run_applies`): apply the changes during a dry run.
+    let dry_run = matches.get_flag(DRY_RUN) && !cfg!(mutant = "mutant_cli_dry_run_applies");
+    let applied = match output.changes() {
+        Some(changes) if dry_run => {
+            if json {
+                changes.render_diff(&ctx, stderr)?;
+            } else {
+                changes.render_diff(&ctx, stdout)?;
+            }
+            None
+        }
+        Some(changes) => Some(changes::apply(changes, &ctx)?),
+        None => None,
+    };
+    if json {
         serde_json::to_writer_pretty(&mut *stdout, &output.json()?).map_err(output_error)?;
         writeln!(stdout).map_err(output_error)?;
     } else {
         output.render(stdout).map_err(output_error)?;
+    }
+    if let Some(applied) = applied {
+        for path in applied.paths {
+            if json {
+                writeln!(stderr, "wrote {path}")
+            } else {
+                writeln!(stdout, "wrote {path}")
+            }
+            .map_err(output_error)?;
+        }
     }
     Ok(output.status().into())
 }
@@ -329,6 +362,115 @@ mod tests {
             tree.find_subcommand("flutter")
                 .unwrap()
                 .is_subcommand_required_set()
+        );
+    }
+
+    #[test]
+    fn dry_run_prints_the_diff_and_writes_nothing() {
+        use schemars::JsonSchema;
+        use serde::{Deserialize, Serialize};
+
+        use crate::{Change, Changes, Effect, Error, Meta, Render};
+
+        struct WriteText;
+
+        #[derive(clap::Args, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+        struct Input {}
+
+        #[derive(JsonSchema, Serialize)]
+        #[serde(transparent)]
+        struct WriteOutput(Changes);
+
+        impl crate::Command for WriteText {
+            type Input = Input;
+            type Output = WriteOutput;
+
+            const META: Meta = Meta {
+                path: &["write-text"],
+                summary: "Write a file",
+                toolset: None,
+                effect: Effect::Writes { destructive: false },
+                idempotent: false,
+                programs: &[],
+                version: 1,
+                examples: &["write-text"],
+            };
+
+            fn run(&self, _ctx: &Ctx, _input: Input) -> Result<WriteOutput, Error> {
+                Ok(WriteOutput(Changes(vec![Change::Create {
+                    path: "nested/out.txt".into(),
+                    bytes: b"hello\n".to_vec(),
+                }])))
+            }
+        }
+
+        impl Render for WriteOutput {
+            fn render(&self, out: &mut dyn std::io::Write) -> std::io::Result<()> {
+                writeln!(out, "Generated a greeting")
+            }
+
+            fn changes(&self) -> Option<&Changes> {
+                Some(&self.0)
+            }
+        }
+
+        let temporary = tempfile::tempdir().unwrap();
+        let mut registry = Registry::new(GROUPS);
+        registry.add(WriteText);
+        let root = temporary.path().as_os_str();
+        let args = [
+            "tinker".as_ref(),
+            "--root".as_ref(),
+            root,
+            "write-text".as_ref(),
+        ];
+        let mut stdout = Vec::new();
+        let mut stderr = Vec::new();
+        let exit = run(
+            &registry,
+            args.into_iter().chain([std::ffi::OsStr::new("--dry-run")]),
+            &mut stdout,
+            &mut stderr,
+        );
+        assert_eq!(exit, Exit::Success);
+        assert_eq!(stderr.as_slice(), b"");
+        let diff = String::from_utf8(stdout).unwrap();
+        assert!(diff.contains("--- /dev/null\n+++ b/nested/out.txt\n"));
+        assert!(diff.contains("\n+hello\n"));
+        assert!(diff.contains("Generated a greeting\n"));
+        assert!(!temporary.path().join("nested").exists());
+
+        let mut stdout = Vec::new();
+        let json_dry_run = ["--dry-run", "--format", "json"].map(std::ffi::OsStr::new);
+        assert_eq!(
+            run(
+                &registry,
+                args.into_iter().chain(json_dry_run),
+                &mut stdout,
+                &mut stderr
+            ),
+            Exit::Success
+        );
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&stdout).unwrap(),
+            json!([
+                {"kind": "create", "path": "nested/out.txt", "bytes": "hello\n"}
+            ])
+        );
+        assert!(std::str::from_utf8(&stderr).unwrap().contains("\n+hello\n"));
+        assert!(!temporary.path().join("nested").exists());
+
+        stdout.clear();
+        stderr.clear();
+        assert_eq!(
+            run(&registry, args, &mut stdout, &mut stderr),
+            Exit::Success
+        );
+        assert_eq!(stdout, b"Generated a greeting\nwrote nested/out.txt\n");
+        assert_eq!(stderr.as_slice(), b"");
+        assert_eq!(
+            std::fs::read(temporary.path().join("nested/out.txt")).unwrap(),
+            b"hello\n"
         );
     }
 }

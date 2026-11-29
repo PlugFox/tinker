@@ -1,0 +1,38 @@
+# #12: workspace paths, file changes and the walk.
+
+[[mutant]]
+name = "mutant_ctx_write_outside_root_allowed"
+breaks = "writes are allowed outside the workspace"
+package = "tinker_core"
+test = "ctx::tests::a_path_that_leaves_the_root_is_refused_for_writing"
+
+[[mutant]]
+name = "mutant_ctx_case_sensitive_root"
+breaks = "Windows compares workspace paths case-sensitively"
+package = "tinker_core"
+test = "ctx::tests::a_root_that_differs_only_in_case_is_the_same_root"
+platform = "windows"
+
+[[mutant]]
+name = "mutant_changes_partial_apply"
+breaks = "changes are validated and written individually"
+package = "tinker_core"
+test = "changes::tests::nothing_is_written_when_one_change_is_refused"
+
+[[mutant]]
+name = "mutant_changes_overlap_unchecked"
+breaks = "overlapping edits are applied"
+package = "tinker_core"
+test = "changes::tests::overlapping_edits_are_refused"
+
+[[mutant]]
+name = "mutant_cli_dry_run_applies"
+breaks = "a dry run applies the changes"
+package = "tinker_core"
+test = "cli::tests::dry_run_prints_the_diff_and_writes_nothing"
+
+[[mutant]]
+name = "mutant_walk_tinker_dir_included"
+breaks = "the walk descends into .tinker directories"
+package = "tinker_core"
+test = "walk::tests::the_walk_is_sorted_and_skips_ignored_files_and_the_tinker_directory"

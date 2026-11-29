@@ -22,6 +22,9 @@ How a project may be used:
 | rayon | MIT OR Apache-2.0 | depend | the CPU pool |
 | tokio | MIT | depend | I/O: VM Service, adb, MCP, processes |
 | ignore | Unlicense OR MIT | depend | the parallel, gitignore-aware walk |
+| dunce | CC0-1.0 OR MIT-0 OR Apache-2.0 | depend | canonical workspace paths |
+| similar | Apache-2.0 | depend | unified diffs for proposed changes |
+| tempfile | MIT OR Apache-2.0 | depend | same-directory temporary files for atomic writes |
 | blake3 | CC0-1.0 OR Apache-2.0 | depend | content hashes of the cache |
 | insta | Apache-2.0 | depend (dev) | snapshot tests |
 | ratatui, ratatui-image | MIT | depend | the TUI and images in the terminal |
