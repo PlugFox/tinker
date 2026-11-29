@@ -14,7 +14,8 @@ layer = "domain"
 [dependencies]
 base64.workspace = true
 clap.workspace = true
-gltf = { version = "1.4.1", default-features = false, features = ["extensions", "extras", "names", "utils"] }
+gltf = { version = "1.4.1", default-features = false, features = ["allow_empty_texture", "extensions", "extras", "names", "utils"] }
+image.workspace = true
 meshoptimizer = { package = "meshopt-pure", version = "1.3.0", default-features = false }
 schemars.workspace = true
 serde.workspace = true

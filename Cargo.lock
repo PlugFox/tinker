@@ -1929,6 +1929,7 @@ dependencies = [
  "clap",
  "datatest-stable",
  "gltf",
+ "image",
  "insta",
  "meshopt-pure",
  "schemars",
