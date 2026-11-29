@@ -273,8 +273,9 @@ mod tests {
             ctx.artifact_path("shaders/main.bin").unwrap(),
             ".tinker/out/shaders/main.bin"
         );
-        assert!(ctx.artifact_path("../escape.bin").is_err());
         assert!(!root.path().join(".tinker").exists());
+        fs::create_dir_all(root.path().join(".tinker/out")).unwrap();
+        assert!(ctx.artifact_path("../escape.bin").is_err());
         let custom = ctx
             .with_storage(None, Some(Path::new("other-output")))
             .unwrap();
