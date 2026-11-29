@@ -199,11 +199,21 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 
 ## coverage -- test coverage
 
-- Read what the test tools already write -- lcov (Dart, cargo-llvm-cov), Cobertura
-  (coverage.py), Istanbul -- and instrument nothing.
-- Merge reports across languages, normalize their paths, leave generated files out.
-- Coverage of the changed lines of a pull request, thresholds per path, a badge (svg).
-- Dart omits files no test loaded; they are added at zero, or the total lies.
+- `coverage merge` reads LCOV, Cobertura and Istanbul statement coverage. Its JSON output
+  contains summed line hits and `/summary/percent` for `svg generate badge --from-report`.
+  File paths are workspace-relative. Use `--map-prefix FROM=TO` for a different runner's
+  source root. Generated sources and paths matching `--exclude` are left out.
+- `coverage diff --changed-from REF` selects added and edited lines relative to the Git
+  merge base. Local changes and untracked files are included. Git-detected renames contribute
+  any content edits in their new path.
+  Its denominator uses the coverable lines represented by the reports and discovered Dart sources.
+- `coverage check` applies `[coverage].minimum` and `[[coverage.thresholds]]` entries,
+  each with `glob` and `minimum`. Configured thresholds also run in `tinker check`.
+  `[coverage].reports` supplies default inputs. Its `mappings`, `exclude` and `dart_roots`
+  fields apply to all three commands.
+- When Dart reports omit files under `lib/` in a Dart project or under a supplied
+  `--dart-root`, statements and initializers identified by the Dart grammar count at zero.
+  This static estimate is used for omitted files. Instrumented files retain their reported lines.
 
 ## l10n -- localization
 

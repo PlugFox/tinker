@@ -8,6 +8,10 @@ pub struct Group {
 
 pub const GROUPS: &[Group] = &[
     Group {
+        path: &["coverage"],
+        about: "Merge line coverage and measure changed lines",
+    },
+    Group {
         path: &["dart"],
         about: "Dart source tools",
     },

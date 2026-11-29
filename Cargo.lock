@@ -1799,6 +1799,7 @@ dependencies = [
  "clap",
  "tinker_action",
  "tinker_core",
+ "tinker_coverage",
  "tinker_image",
  "tinker_l10n",
  "tinker_lint",
@@ -1841,6 +1842,22 @@ dependencies = [
  "similar",
  "tempfile",
  "toml_edit",
+]
+
+[[package]]
+name = "tinker_coverage"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "globset",
+ "roxmltree",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tinker_core",
+ "tinker_syntax",
+ "tinker_testkit",
 ]
 
 [[package]]

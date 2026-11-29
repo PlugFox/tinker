@@ -30,6 +30,7 @@ pub mod report;
 mod storage;
 mod walk;
 
+pub use changed::ChangedLines;
 pub use changes::{Applied, Change, Changes, TextEdit};
 pub use check::{Check, Scope};
 pub use command::{Command, DynCommand, DynOutput, Effect, Meta, Render};

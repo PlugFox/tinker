@@ -245,6 +245,20 @@ impl Ctx {
         &self.programs
     }
 
+    /// Find added or edited worktree lines of the given paths relative to a Git merge base.
+    /// Workspace-relative untracked files contribute every line.
+    ///
+    /// # Errors
+    /// Returns an error if Git is unavailable, the revision does not resolve, or a
+    /// diff cannot be read.
+    pub fn git_changed_lines<'a>(
+        &self,
+        reference: &str,
+        paths: impl IntoIterator<Item = &'a Path>,
+    ) -> Result<crate::ChangedLines, Error> {
+        crate::changed::lines(self, reference, &paths.into_iter().collect())
+    }
+
     /// Find a declared program on PATH and probe its version.
     ///
     /// # Errors

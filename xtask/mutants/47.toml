@@ -1,0 +1,41 @@
+[[mutant]]
+name = "mutant_coverage_replaces_previous_hits"
+breaks = "Merge preserves line hits from all three coverage report formats."
+package = "tinker_coverage"
+test = "tests::merges_normalized_lcov_cobertura_and_istanbul_line_counts"
+
+[[mutant]]
+name = "mutant_coverage_ignores_path_mappings"
+breaks = "Coverage paths from another runner can be mapped to the workspace."
+package = "tinker_coverage"
+test = "tests::maps_runner_prefixes_and_excludes_generated_sources"
+
+[[mutant]]
+name = "mutant_coverage_includes_generated"
+breaks = "Generated files stay out of the denominator."
+package = "tinker_coverage"
+test = "tests::maps_runner_prefixes_and_excludes_generated_sources"
+
+[[mutant]]
+name = "mutant_coverage_sums_istanbul_statements"
+breaks = "Istanbul line coverage takes the maximum number of statement hits per line."
+package = "tinker_coverage"
+test = "tests::istanbul_takes_the_largest_statement_count_per_line"
+
+[[mutant]]
+name = "mutant_coverage_drops_unloaded_dart"
+breaks = "Dart files omitted from reports count with zero hits."
+package = "tinker_coverage"
+test = "tests::unloaded_dart_files_add_zero_hit_statements_but_no_blank_lines"
+
+[[mutant]]
+name = "mutant_coverage_ignores_changed_lines"
+breaks = "Diff coverage includes only added and edited lines since the Git merge base."
+package = "tinker_coverage"
+test = "tests::diff_counts_added_and_edited_worktree_lines_against_the_merge_base"
+
+[[mutant]]
+name = "mutant_coverage_ignores_minimum"
+breaks = "Glob thresholds produce findings for insufficient line coverage."
+package = "tinker_coverage"
+test = "tests::thresholds_use_the_selected_glob_and_participate_in_the_aggregate"
