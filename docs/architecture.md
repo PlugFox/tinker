@@ -1,44 +1,57 @@
 # Architecture
 
-The intended shape. Only the first two crates exist; the rest is the plan the issues build.
+The intended shape. Only `tinker`, `tinker_core` and `xtask` exist; the rest is the plan the
+issues build.
 
 ## Layers
 
-```
- frontends   tinker (the binary: CLI, and `tinker tui`, `tinker mcp`)   GitHub Action (the binary + an adapter)
-                 │                                                        │
- registry    every command, its metadata and its schemas ────────────────┘
-                 │
- domains     tinker_check  tinker_github  tinker_figma  tinker_shader  tinker_svg  tinker_image
-             tinker_gltf  tinker_regex  tinker_coverage  tinker_l10n  tinker_flutter
-             tinker_device  tinker_profile
-                 │
- core        tinker_core: the typed command, the context, diagnostics, cache, artifacts
+Every crate declares its layer in its manifest, and `cargo xtask check-deps` checks the
+resolved graph against this table (D-019):
+
+```toml
+[package.metadata.tinker]
+layer = "domain"
 ```
 
-- `tinker_core` depends on no domain crate (D-010).
-- A domain crate depends on `tinker_core` and on no other domain crate unless a decision
-  says so. A small family lives in the nearest domain: badges are SVG generated and
-  rasterized, so they live in `tinker_svg`.
-- The frontends (`tinker_mcp`, `tinker_tui`, and the CLI inside `tinker`) depend on the
-  registry, never on a command's internals.
-- The binary pulls each domain in through a cargo feature, all on by default, so a build
-  can leave out a domain whose dependencies are heavy (a GPU stack, a C++ encoder).
+| Layer | Crates | May depend on |
+|---|---|---|
+| bin | `tinker`: the CLI, and `tinker mcp`, `tinker tui` | everything but tools; each domain behind a cargo feature, all on by default |
+| frontend | `tinker_mcp`, `tinker_tui` | core and libs: they take a `&Registry`, never a domain |
+| domain | `tinker_svg`, `tinker_lint`, `tinker_shader`, ... | core and libs, never another domain unless a decision says so (D-010) |
+| lib | `tinker_testkit` (dev-only), `tinker_syntax`, ... | core; a lib registers no commands |
+| core | `tinker_core` | no workspace crate, and no async runtime |
+| tool | `xtask` | anything; nothing depends on it |
+
+- **What a domain crate holds** (D-019): a group of commands that share inputs and
+  dependencies. A command gets a crate of its own when it brings a heavy dependency its
+  neighbours do not need -- C or C++, a GPU stack, a network client -- or slow tests: Basis
+  Universal makes `tinker_atlas` a crate beside `tinker_image`, wgpu makes
+  `tinker_shader_render` one beside `tinker_shader`. `cargo nextest run -p <crate>` then builds
+  one feature and the core.
+- **A lib crate** is code that domains share and that registers no commands -- the tree-sitter
+  grammars (`tinker_syntax`, each grammar behind a cargo feature), the test kit. It is made when
+  a second domain needs the code, not before. A lib marked `dev-only = true` in the same table is
+  never a normal dependency of anything.
+- **The binary** pulls each domain in through a cargo feature, all on by default, so a build
+  can leave out a domain whose dependencies are heavy, and a card can build the binary with its
+  own domain alone (`--no-default-features --features <domain>`).
+- **Names**: `tinker` and `tinker_<name>` (D-006); `xtask` is the one exception.
+- Every crate inherits the workspace lints (`[lints] workspace = true`).
 
 ## The typed command
 
 A command is one typed function (D-009):
 
 ```rust
-pub trait Command {
+pub trait Command: Send + Sync + 'static {
     /// What the command takes. The CLI arguments, the MCP input schema and the TUI form
     /// are derived from this one type.
-    type Input: clap::Args + serde::de::DeserializeOwned + schemars::JsonSchema;
+    type Input: clap::Args + DeserializeOwned + Serialize + JsonSchema + PartialEq + Debug;
     /// What it returns: rendered as text by the CLI, as JSON for agents and scripts, as
     /// the MCP tool result, and as the Action's outputs.
-    type Output: serde::Serialize + schemars::JsonSchema;
+    type Output: Serialize + JsonSchema + Render;
 
-    /// Name, family, one-line summary, and how it behaves: read-only or writing,
+    /// Its path, one-line summary and examples, and how it behaves: read-only or writing,
     /// destructive or not, idempotent or not, which external programs it needs.
     const META: Meta;
 
@@ -46,23 +59,50 @@ pub trait Command {
 }
 ```
 
-- **The registry** collects every command. The CLI builds its subcommands from it, the MCP
-  server its tools, the TUI its menus; none of them has a list of its own.
+- **The path** (D-018). `Meta::path` names the command as the user calls it:
+  - one to four segments of `[a-z0-9-]`, read as namespace, group and command:
+    `["flutter", "generate", "svg2canvas"]`, `["dart", "lint", "check"]`;
+  - the path is independent of the crate: `tinker_svg` and `tinker_shader` both add commands
+    under `flutter generate`;
+  - the inner nodes (`flutter`, `flutter generate`) are described once, in a table in
+    `tinker_core`;
+  - the MCP tool name is the path joined with `_` (`flutter_generate_svg2canvas`), and the
+    default toolset is its first segment.
+- **The registry** collects every command. The CLI builds its tree from it, the MCP server its
+  tools, the TUI its menus; none of them has a list of its own.
+  - Registration is explicit (D-020): each domain crate has `pub fn register(&mut Registry)`,
+    and the binary calls it under the domain's feature.
+  - The registry refuses two commands with one path, a path inside another, and an inner node
+    the table does not describe.
+- **The CLI is built in `tinker_core`**, so a domain crate tests its commands end to end without
+  the binary (below):
+  - a leaf is `Input::augment_args` on a clap command named by the last segment;
+  - an inner node requires a subcommand;
+  - the global flags `--format` and `--root` belong to core;
+  - dispatch follows `subcommand()` to the leaf, then `FromArgMatches`, then `run`.
 - **`Meta`** carries what the frontends need to treat a command safely: MCP annotations
-  (`readOnlyHint`, `destructiveHint`, `idempotentHint`), the toolset an agent enables it
-  through, and the external programs `tinker doctor` checks.
+  (`readOnlyHint`, `destructiveHint`, `idempotentHint`), the toolset, the external programs
+  `tinker doctor` checks, a version that is part of the cache key, and examples -- the first a
+  minimal command line, which the contract test parses (below).
 - **A writing command** returns what it would change -- edits, files to replace, files to
-  create -- and the frontend decides whether to apply it (D-014). The same output is a diff
-  in the CLI, a preview in the TUI, a suggestion in a pull request.
-- **Adding a command** is one module in its domain crate plus a registration line; that is
-  the whole surface an agent has to learn.
+  create -- as `Changes`, and the frontend decides whether to apply it (D-014). `Ctx` has no
+  way to write, so a command cannot forget the rule. The same output is a diff in the CLI, a
+  preview in the TUI, a suggestion in a pull request; the CLI applies it when the call says so
+  (`-o`, `--fix`), the MCP server only with `apply: true`.
+- **A checking command** implements `Check`: its output is a report of diagnostics, and it
+  joins `tinker check`, the baseline, SARIF and the Action without further code.
+- **Exit codes**: 0 success, 1 findings, 2 usage error, 3 a missing external program, 4 a
+  failure.
+- **Adding a command** is one module in its domain crate plus a line in that crate's
+  `register()`; adding a domain is a crate with `layer = "domain"`, a feature of the binary and
+  a line in its `registry()`.
 
 ## The context
 
 `Ctx` is what a command may touch:
 
-- the **workspace root** -- nothing is read or written outside it unless an input names a
-  path explicitly;
+- the **workspace root** -- nothing is read outside it unless an input names a path explicitly,
+  and nothing is ever written outside it; paths in outputs are relative to it, with `/`;
 - the **cache** -- results keyed by a content hash (blake3) of the inputs, the options and
   the command's version, under `.tinker/cache/` at the workspace root (git-ignored) or a
   directory the caller names; CI keeps it between runs with its cache action;
@@ -70,6 +110,8 @@ pub trait Command {
   output names its artifacts by path;
 - **progress and cancellation** -- a long command reports progress and stops when asked
   (the TUI's cancel key, an MCP cancellation, Ctrl-C);
+- a **walk** of the files under a path: gitignore-aware, `.tinker/` always skipped, its
+  result sorted so that an output never depends on the order threads finished in;
 - the **thread pools** (below);
 - the **lookup of external programs** (below).
 
@@ -92,6 +134,9 @@ Two worlds, never mixed (D-003):
 - **I/O** -- the Flutter VM Service, adb, the MCP transport, external processes -- runs on
   tokio. CPU work reached from async code is handed to the rayon pool, never run on a
   runtime thread.
+- `tinker_core` does not depend on tokio. `run` is synchronous: a command that does
+  asynchronous I/O starts its runtime inside `run`, and every frontend calls `run` off its
+  own runtime's threads (the MCP server through `spawn_blocking`).
 
 Walking a tree uses the `ignore` crate's parallel walker, which honours `.gitignore`.
 
@@ -120,18 +165,63 @@ TUI and an agent can look at.
 The workspace will hold a GPU stack, image codecs, a C++ texture encoder and many
 tree-sitter grammars, and agents work in short build-and-test loops. So, from the start:
 
-- one crate per domain, so a change rebuilds its domain and the binary only (D-010);
+- a crate per group of commands that share dependencies, so a change rebuilds its crate and
+  the binary only, and a heavy dependency stays in the crate that needs it (D-010, D-019);
 - heavy dependencies behind cargo features of the binary;
-- dependencies at opt-level 2 in the dev profile, our crates at 0 (Cargo.toml);
+- dependencies at opt-level 2 and without debug info in the dev profile, our crates at 0 with
+  it (Cargo.toml);
+- `serde_json`'s `preserve_order` is on in `tinker_core` on purpose: a feature another crate
+  turns on would otherwise change the order of keys in snapshots between a `-p` run and a
+  `--workspace` run;
+- tree-sitter is linked once per build (`links = "tree-sitter"`), so every grammar has to
+  build against the one version ast-grep uses;
 - a build cache (sccache) is welcome on a developer's machine and never required.
 
 ## Testing
 
-- **Fixtures and snapshots.** Every command has fixtures -- small synthetic inputs made for
-  the purpose -- and snapshot tests of its output.
+What runs where (D-021, D-023):
+
+| Who | What |
+|---|---|
+| a card session | the fast tier of the crates it touches (`cargo nextest run -p <crate>`), the binary with its domain alone, its own mutants |
+| CI, after landing | the fast tier of the whole workspace on Linux, macOS and Windows |
+| the pre-release gate | everything, the slow tier included, on all three; every mutant; coverage against per-crate floors; every feature of the binary built alone |
+
+A domain crate has at most three test binaries (`autotests = false`); each one links the crate
+and its dependencies again:
+
+| Binary | What | Runs by default |
+|---|---|---|
+| unit tests in `src/` | names that read as sentences | yes |
+| `tests/fixtures.rs` | `harness = false`, datatest-stable: one nextest test per folder `tests/fixtures/<command path>/<case>/`, which holds a `cmd` file (the command line after `tinker`) and the inputs; insta snapshots with explicit names of the exit code, stdout, the JSON output and the files written; generated code kept as a snapshot with its real extension (`.dart`), so the slow tier can analyze it. It also runs the contract of every command the crate registers | yes |
+| `tests/slow.rs` | `harness = false`, libtest-mimic: differential tests against the tool a command was ported from, renders, corpora. Each test is listed as ignored; the gate runs them with `--run-ignored all`, where a missing tool fails with its install hint instead of passing | no |
+
+- **The test kit** (`tinker_testkit`, a dev-only lib):
+  - `cli` runs a command line through the same parser and dispatch as the binary, in a
+    temporary copy of a fixture, with only the crate's commands registered;
+  - `json` takes the MCP path;
+  - `contract` checks each command:
+    - clap's `debug_assert` with the global flags;
+    - an input schema whose root is an object;
+    - its first example parsed from the command line and from JSON, with only the arguments
+      the example gives, to the same input, so clap and serde cannot disagree on a default;
+    - a valid path and MCP name.
+
+  Core uses the kit from `tests/` only: in its unit tests core would be compiled twice.
+- **Snapshots** are named explicitly, since nextest runs every test in a process of its own
+  (insta's automatic names restart in each); for the same reason a cache in a `OnceLock`
+  saves nothing between tests.
 - **Differential tests.** A command ported from another tool is run against that tool on a
   corpus and the outputs compared: the decisive evidence that a port is faithful.
-- **Watched failures.** A test is trusted once it has been seen failing with the mechanism
-  it covers disabled (AGENTS.md).
+- **Watched failures are mutants** (D-022). Every acceptance item of a card names a mutant: a
+  value of the cfg key `mutant` that disables the mechanism, registered in
+  `xtask/mutants/<issue>.toml`. `cargo xtask mutants` builds the package's tests with and
+  without it and requires the named check to be green without it and red with it; a mutant
+  that breaks the build is broken, not red.
+- **Coverage.** `cargo llvm-cov nextest -p <crate>` measures one crate; the gate measures the
+  workspace and checks the floors in `xtask/coverage.toml` (`cargo xtask coverage --check`).
+  The two differ: under `--workspace` a domain's tests also cover core.
 - **Real data stays out.** Fixtures are synthetic or made for the purpose; the repository
-  is public.
+  is public. `cargo xtask lint-fixtures` refuses a real home directory, e-mail address or
+  token, a file over 256 KiB and a binary of an unlisted kind. Binary fixtures are small files
+  in plain git; corpora are downloaded by checksum and never committed (D-021).

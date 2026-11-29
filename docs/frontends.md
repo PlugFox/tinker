@@ -5,8 +5,19 @@ derived from the registry (D-009, docs/architecture.md).
 
 ## CLI
 
-The binary itself: `tinker <family> <command> [args]`.
+The binary itself: `tinker <namespace> <group> <command> [args]`, the path each command
+declares (D-018) -- a namespace where the user works, a group that is a verb, the command:
 
+```sh
+tinker flutter generate svg2canvas icon.svg -o lib/icon_painter.dart
+tinker dart lint check lib/
+tinker check                      # every check that applies: what CI and the Action run
+tinker commands --format json     # the registry
+```
+
+- A path is one to four segments; `commands`, `doctor` and `check` are one. The tree and its
+  help come from the registry, the descriptions of `flutter`, `flutter generate` and the other
+  inner nodes from one table in `tinker_core` (docs/architecture.md).
 - **Output** as text for people, JSON for scripts and agents, and -- for diagnostics --
   SARIF and GitHub annotations.
 - **Exit codes** a script can branch on: success, findings, usage error, a missing
@@ -54,11 +65,18 @@ runs on Linux only.
 
 `tinker mcp`: every command is a tool for a coding agent, over stdio.
 
-- **Schemas** come from the same input and output types as the CLI (D-009).
+- **Schemas** come from the same input and output types as the CLI (D-009). They are handed
+  to the MCP SDK as JSON values, so the SDK's own schema library never has to match ours.
+- **Names.** A tool is named by its command's path joined with `_`
+  (`flutter_generate_svg2canvas`, D-018); with a client's prefix (`mcp__tinker__`) a name
+  stays within 64 characters.
 - **Context budget.** Dozens of tool schemas cost an agent tokens on every turn and make
   choosing worse, and not every client loads tools lazily. Tools are grouped into
-  toolsets (`--toolsets shader,l10n,device`); a client may also use two meta-tools,
-  `list_commands` and `run`, instead of one tool per command.
+  toolsets -- by default the first segment of the path (`--toolsets flutter,svg,dart`); a
+  client may also use two meta-tools, `list_commands` and `run`, instead of one tool per
+  command.
+- **The transport is stdout.** Nothing else may print there: the server moves stdout to
+  stderr for everything but the protocol, and a panic in a command becomes the tool's error.
 - **Safety.** Every tool carries the MCP annotations (`readOnlyHint`, `destructiveHint`,
   `idempotentHint`) from its metadata. A writing tool runs as a dry run unless the call
   asks otherwise, and never writes outside the workspace root (D-014).

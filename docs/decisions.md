@@ -38,11 +38,11 @@ lives where the `→` points, never here twice.
 
 [[D-009]] [agent] A command is one typed function: an input type and an output type (clap, serde, schemars) and its metadata. The CLI, the TUI, the Action and the MCP server are derived from the registry; none defines a command of its own.
   why: four frontends over dozens of commands drift apart unless they are generated from one definition, and an agent adding a command then has one module to write.
-  → docs/architecture.md, "The typed command"
+  → docs/architecture.md, "The typed command"; its path: D-018; its registration: D-020
 
 [[D-010]] [user] One crate per domain, `crates/tinker_<domain>`, with `tinker_core` beneath them and the frontends above. `tinker_core` depends on no domain crate; a domain crate depends on no other domain crate without a decision.
   why: the domains have heavy, unrelated dependencies -- a GPU stack, C++ encoders, many grammars. A crate per domain keeps a change's rebuild local and lets a feature leave a domain out of a build.
-  → docs/architecture.md, "Layers"
+  → docs/architecture.md, "Layers"; what a domain crate holds: D-019
 
 [[D-011]] [agent] Code may be ported from projects under MIT, Apache-2.0, BSD or similarly permissive licences, keeping their notices and naming the source in docs/references.md. A copyleft or proprietary tool is only run as an external program, never linked or copied. deny.toml enforces the dependency half.
   → docs/references.md, deny.toml
@@ -67,6 +67,35 @@ lives where the `→` points, never here twice.
   consequence: GitHub issues and Figma files are remote sources, not files; a fix there is a proposal, never an edit made on someone's behalf.
   → docs/commands.md
 
+[[D-018]] [accepted] A command's path is its own metadata, not its crate: `Meta::path`, one to four segments of `[a-z0-9-]`, read as namespace, group and command -- `tinker flutter generate svg2canvas`, `tinker dart lint check`. The CLI tree, the MCP tool name (the segments joined with `_`) and the default toolset (the first segment) are derived from it; the descriptions of the inner nodes live in one table in `tinker_core`. `tinker check` runs every command that implements `Check`. Decided 2026-11-29.
+  why: a user looks for a command where they work -- in Flutter, in Dart -- while its code belongs where its dependencies are; several crates add commands under `flutter`.
+  rejected: `tinker <family> <command>` with the family equal to the crate: it ties the user's vocabulary to the build's.
+  → docs/frontends.md, "CLI"; docs/commands.md
+
+[[D-019]] [user] A domain crate holds a group of commands that share inputs and dependencies; a command gets a crate of its own when it brings a heavy dependency its neighbours do not need (C or C++, a GPU stack, a network client) or slow tests. Every crate declares its layer in `[package.metadata.tinker] layer` -- core, lib, domain, frontend, bin or tool -- and `cargo xtask check-deps` enforces what each layer may depend on. Refines D-010. Decided 2026-11-29.
+  why: `cargo nextest run -p <crate>` should build one feature and the core, not a C++ encoder a sibling command needs.
+  consequence: code shared by domains that registers no commands is a lib crate (`tinker_testkit`, `tinker_syntax`), made when a second domain needs it.
+  rejected: a crate per command (35 to 40 crates, shared parsing split into libs); broad domains with their heavy parts behind cargo features (a feature's tests then depend on remembering `--features`).
+  → docs/architecture.md, "Layers"
+
+[[D-020]] [agent] Registration is an explicit list: each domain crate has `pub fn register(&mut Registry)`, and the binary calls it under the domain's cargo feature. Answers the question of #11.
+  rejected: `inventory` and `linkme`: a crate the binary never names is not linked and its entries vanish silently, and tests need a registry of one crate.
+  → docs/architecture.md, "The typed command"
+
+[[D-021]] [accepted] Tests run under cargo-nextest, in at most three test binaries per crate: unit tests, `tests/fixtures.rs` (one test per fixture folder, snapshots with insta) and `tests/slow.rs` (differential, render and corpus tests, always marked ignored). A card runs the tests of the crates it touches, CI runs the fast tier of the workspace after landing, the release gate runs everything. Binary fixtures are small files in plain git under a size limit `cargo xtask lint-fixtures` checks; corpora are downloaded by checksum and never committed. Resolves O-7. Decided 2026-11-29.
+  why: most features are self-contained and so are their tests; the full run and the coverage belong before a release, after many issues.
+  → docs/architecture.md, "Testing"; AGENTS.md, "Tests"
+
+[[D-022]] [user] A watched failure is a mutant: a value of the cfg key `mutant`, registered per issue in `xtask/mutants/<issue>.toml` and run by `cargo xtask mutants`, which requires the package's tests to build and the named check to pass without it and fail with it. Every acceptance item of a card names one. Ported from PlugFox/bosun. Decided 2026-11-29.
+  why: "a green check is green for the wrong reason until you have watched it go red" (AGENTS.md) needs a mechanism an unattended session can run and a verdict can check.
+  rejected: cargo-mutants: generated mutants of a diff are noisier, slower and tied to no acceptance item.
+  → docs/unattended.md, xtask/src/mutants.rs
+
+[[D-023]] [accepted] A release is a closed milestone and a green pre-release gate (`.github/workflows/gate.yml`): the slow tier on Linux, macOS and Windows, every mutant, line coverage against per-crate floors, every feature of the binary built alone. Decided 2026-11-29.
+  why: the expensive checks run once per batch of issues rather than on every push.
+  consequence: the milestones are the releases -- 0.1 Foundation, 0.2 Lint, 0.3 Flutter assets.
+  → .github/workflows/gate.yml
+
 ## Open questions
 
 [[O-1]] What "shader code generation" covers first: typed uniform setters, a function library inserted with its dependencies, or translation between shading languages.
@@ -81,6 +110,6 @@ lives where the `→` points, never here twice.
 
 [[O-6]] Traces: Perfetto and Chrome traces first (what Flutter and Android emit), or Tracy first.
 
-[[O-7]] Binary fixtures -- images, textures, models: plain git or Git LFS.
+[[O-7]] Binary fixtures -- images, textures, models: plain git or Git LFS. Resolved by D-021: plain git, small files under a size limit.
 
 [[O-8]] The Flutter repaint audit relies on flags that exist in debug builds, while performance is measured in profile builds: which signals survive in profile mode.

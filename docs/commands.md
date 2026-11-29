@@ -1,8 +1,37 @@
 # Commands
 
 The families tinker is meant to have, what each does, what it is built from, and where the
-difficulty is. A family is a domain crate (D-010); the issues carry the order and the
-detail. Sizes and sources are estimates until a command exists.
+difficulty is. A family is a domain of work; the crate a command lives in (D-019) and the path
+a user calls it by (D-018) are chosen separately. The issues carry the order and the detail.
+Sizes and sources are estimates until a command exists.
+
+## The command tree
+
+Provisional: each command's issue fixes its path. A path reads namespace, group, command
+(docs/frontends.md, "CLI").
+
+| Path | Crate | Issues |
+|---|---|---|
+| `commands`, `doctor`, `check [path]` | `tinker_core` | #11 #14 #15 |
+| `mcp`, `tui` | `tinker_mcp`, `tinker_tui` | #18 #19 |
+| `dart lint check [path]`, `dart lint rules`; `rust`, `ts`, `python lint ...` alike | `tinker_lint` | #22 #25 #26 |
+| `flutter generate svg2canvas <svg> -o <dart>` | `tinker_svg` | #36 |
+| `svg check [path]`, `svg outline [path]`, `svg generate badge ...` | `tinker_svg` | #37 #55 #38 |
+| `flutter generate shader-uniforms <frag> -o <dart>` | `tinker_shader` | #31 |
+| `shader check`, `shader cost`, `shader convert`, `shader insert` | `tinker_shader` | #32 #35 #33 |
+| `shader render` | `tinker_shader_render` (wgpu) | #34 |
+| `image check [path]`, `image optimize [path]`, `flutter assets check` | `tinker_image` | #39 #40 |
+| `image atlas ...` | `tinker_atlas` (Basis Universal, C++) | #41 |
+| `flutter l10n check`, `export`, `import`, `pseudo`, `format` | `tinker_l10n` | #52 #53 #54 |
+| `flutter app attach`, `flutter app repaint-audit` | `tinker_flutter` | #48 #49 |
+| `gltf density`, `check`, `prune`, `simplify` | `tinker_gltf` | #42 #43 #44 |
+| `regex check [path]` | `tinker_regex` | #45 #46 |
+| `coverage merge`, `diff`, `check` | `tinker_coverage` | #47 |
+| `github workflows check`, `github issues check` | `tinker_github` | #28 #29 |
+| `figma check <file>` | `tinker_figma` | #30 |
+| `android ...`, `ios ...` | `tinker_device` | #50 |
+| `trace summary`, `trace diff` | `tinker_trace` | #51 |
+| invariants, inside `check` | `tinker_invariant` | #23 |
 
 ## check -- rules, invariants, fixes
 
@@ -69,6 +98,12 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 - **Checks.** Features a target renderer does not support (filters, `<style>` sheets, some
   masks in flutter_svg); constraints of an icon pipeline: a single colour, a size limit, a
   `viewBox`.
+- **Strokes to fills.** Icon font generators and other fill-only consumers drop strokes or
+  close an open path into a blob. Every stroke becomes a closed fill outline -- width, caps,
+  joins, miter limit and dashes honoured -- overlapping contours are united under the non-zero
+  rule, and the result is rasterized beside the source with resvg and compared, so the
+  conversion never silently changes the picture. It is the safe fix of the icon check "no
+  strokes, closed fills only". picosvg does this in Python.
 - **Badges.** A label and a value -- a coverage percentage, a bundle size, a count -- as an
   SVG in the familiar flat style, with text measured from an embedded font, and rasterized
   to PNG or WebP through resvg. Lossless WebP is pure Rust; lossy needs libwebp.
