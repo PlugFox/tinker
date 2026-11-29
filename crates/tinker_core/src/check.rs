@@ -8,6 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::ctx::within_root;
+use crate::imports::Imports;
 use crate::report::{Diagnostic, Location, Report, Severity};
 use crate::{Access, Command, Ctx, DynCommand, Effect, Error, Meta};
 
@@ -18,6 +19,16 @@ pub struct Scope {
     #[arg(value_name = "PATH")]
     #[serde(default)]
     pub paths: Vec<PathBuf>,
+}
+
+#[derive(Args, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+pub(crate) struct CheckInput {
+    #[command(flatten)]
+    #[serde(flatten)]
+    scope: Scope,
+    #[command(flatten)]
+    #[serde(flatten)]
+    imports: Imports,
 }
 
 pub trait Check: Command<Output = Report> {
@@ -43,7 +54,7 @@ impl fmt::Debug for dyn DynCheck {
 pub(crate) struct CheckAll;
 
 impl Command for CheckAll {
-    type Input = Scope;
+    type Input = CheckInput;
     type Output = Report;
 
     const META: Meta = Meta {
@@ -57,15 +68,18 @@ impl Command for CheckAll {
         examples: &["check"],
     };
 
-    fn run(&self, ctx: &Ctx, scope: Scope) -> Result<Report, Error> {
+    fn run(&self, ctx: &Ctx, input: CheckInput) -> Result<Report, Error> {
         let scope = Scope {
-            paths: scope
+            paths: input
+                .scope
                 .paths
                 .into_iter()
                 .map(|path| workspace_path(ctx, path))
                 .collect::<Result<_, _>>()?,
         };
-        let mut report = Report::default();
+        let mut report = Report {
+            diagnostics: input.imports.read(ctx)?,
+        };
         let checkers = ctx.checkers();
         // Mutant (`mutant_check_skips_the_last_checker`): leave the last checker out.
         let count = checkers.len().saturating_sub(usize::from(cfg!(

@@ -1,0 +1,25 @@
+# #26: import external linters into the aggregate report.
+
+[[mutant]]
+name = "mutant_sarif_loses_artifact_index"
+breaks = "an indexed SARIF artifact loses its path"
+package = "tinker_core"
+test = "imports::tests::aggregate_imports_all_four_formats"
+
+[[mutant]]
+name = "mutant_clippy_ignores_primary"
+breaks = "a secondary span replaces Clippy's primary location"
+package = "tinker_core"
+test = "imports::tests::aggregate_imports_all_four_formats"
+
+[[mutant]]
+name = "mutant_dart_delimiter_unescaped"
+breaks = "escaped pipes split Dart machine fields"
+package = "tinker_core"
+test = "imports::tests::aggregate_imports_all_four_formats"
+
+[[mutant]]
+name = "mutant_actionlint_loses_range"
+breaks = "actionlint's end column disappears"
+package = "tinker_core"
+test = "imports::tests::aggregate_imports_all_four_formats"

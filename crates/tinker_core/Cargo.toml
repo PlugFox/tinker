@@ -17,6 +17,7 @@ layer = "core"
 blake3.workspace = true
 clap.workspace = true
 dunce.workspace = true
+fluent-uri.workspace = true
 ignore.workspace = true
 regex.workspace = true
 schemars.workspace = true

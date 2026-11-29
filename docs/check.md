@@ -52,10 +52,12 @@ nothing real is noise, and noise teaches people and agents to ignore the tool.
 
 ## Other linters' output
 
-Many tools already write SARIF or JSON. `check` reads it -- clippy, a Dart analyzer,
-actionlint, zizmor, a type-aware TypeScript linter -- so a project gets one report, one
-baseline and one place to suppress, while the analysis stays with the tool that does it
-best.
+Pass a tool's report to `tinker check` with `--sarif FILE`, `--clippy-json FILE`
+(`cargo clippy --message-format=json`), `--dart-machine FILE`
+(`dart analyze --format=machine`), or `--actionlint-json FILE`
+(`actionlint -format '{{json .}}'`). Each option can be repeated. The findings join
+the diagnostics from native checks and use paths relative to the selected workspace.
+Run a report producer from that workspace when its output contains relative paths.
 
 ## Baselines and changed files
 

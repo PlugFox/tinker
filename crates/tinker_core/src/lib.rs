@@ -17,6 +17,7 @@ mod doctor;
 pub mod error;
 mod fingerprint;
 pub mod groups;
+mod imports;
 pub mod path;
 pub mod program;
 pub mod registry;
