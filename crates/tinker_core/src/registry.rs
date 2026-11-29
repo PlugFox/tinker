@@ -5,12 +5,28 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fmt;
 use std::path::Path;
+use std::sync::Arc;
 
-use crate::{Command, Ctx, DynCommand, Error, Group, Program, path};
+use crate::check::DynCheck;
+use crate::{Check, Command, Ctx, DynCommand, Error, Group, Program, path};
 
 struct Entry {
-    command: Box<dyn DynCommand>,
+    command: Registered,
     type_name: &'static str,
+}
+
+enum Registered {
+    Command(Box<dyn DynCommand>),
+    Checker(Arc<dyn DynCheck>),
+}
+
+impl Registered {
+    fn as_command(&self) -> &dyn DynCommand {
+        match self {
+            Self::Command(command) => command.as_ref(),
+            Self::Checker(checker) => checker.as_ref(),
+        }
+    }
 }
 
 pub struct Registry {
@@ -36,6 +52,19 @@ impl Registry {
     /// Panics if the path is invalid, clashes with another command, has an undescribed group,
     /// or names an undeclared external program.
     pub fn add<C: Command>(&mut self, command: C) {
+        self.add_command::<C>(Registered::Command(Box::new(command)));
+    }
+
+    /// Register a command for ordinary dispatch and for the aggregate check.
+    ///
+    /// # Panics
+    ///
+    /// Panics under the same conditions as [`Self::add`].
+    pub fn add_check<C: Check>(&mut self, command: C) {
+        self.add_command::<C>(Registered::Checker(Arc::new(command)));
+    }
+
+    fn add_command<C: Command>(&mut self, command: Registered) {
         let path = C::META.path;
         assert!(
             path::is_valid(path),
@@ -56,10 +85,7 @@ impl Registry {
         let index = match self.search(path) {
             // Mutant (`mutant_core_duplicate_path_accepted`): keep the second command.
             Ok(index) if cfg!(mutant = "mutant_core_duplicate_path_accepted") => {
-                self.entries[index] = Entry {
-                    command: Box::new(command),
-                    type_name,
-                };
+                self.entries[index] = Entry { command, type_name };
                 return;
             }
             Ok(index) => panic!(
@@ -70,7 +96,7 @@ impl Registry {
             Err(index) => index,
         };
         for entry in &self.entries {
-            let other = entry.command.meta().path;
+            let other = entry.command.as_command().meta().path;
             // Mutant (`mutant_core_prefix_path_accepted`): allow a command to also be a group.
             assert!(
                 cfg!(mutant = "mutant_core_prefix_path_accepted")
@@ -92,13 +118,7 @@ impl Registry {
                 group.join(" "),
             );
         }
-        self.entries.insert(
-            index,
-            Entry {
-                command: Box::new(command),
-                type_name,
-            },
-        );
+        self.entries.insert(index, Entry { command, type_name });
     }
 
     /// Declare an external program before registering commands that name it.
@@ -115,7 +135,7 @@ impl Registry {
         );
     }
 
-    /// Build a context with the registered commands and program declarations.
+    /// Build a context with the registered commands, checkers, and program declarations.
     ///
     /// # Errors
     ///
@@ -129,9 +149,18 @@ impl Registry {
         root: impl AsRef<Path>,
         program_path: Option<OsString>,
     ) -> Result<Ctx, Error> {
-        Ctx::with_programs(
+        let checkers = self
+            .entries
+            .iter()
+            .filter_map(|entry| match &entry.command {
+                Registered::Command(_) => None,
+                Registered::Checker(checker) => Some(Arc::clone(checker)),
+            })
+            .collect();
+        Ctx::with_registry(
             root,
             self.iter().map(DynCommand::meta).collect(),
+            checkers,
             self.programs.values().copied().collect(),
             program_path,
         )
@@ -141,11 +170,11 @@ impl Registry {
     pub fn get(&self, path: &[&str]) -> Option<&dyn DynCommand> {
         self.search(path)
             .ok()
-            .map(|index| self.entries[index].command.as_ref())
+            .map(|index| self.entries[index].command.as_command())
     }
 
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &dyn DynCommand> {
-        self.entries.iter().map(|entry| entry.command.as_ref())
+        self.entries.iter().map(|entry| entry.command.as_command())
     }
 
     #[must_use]
@@ -155,7 +184,7 @@ impl Registry {
 
     fn search(&self, path: &[&str]) -> Result<usize, usize> {
         self.entries
-            .binary_search_by(|entry| entry.command.meta().path.cmp(path))
+            .binary_search_by(|entry| entry.command.as_command().meta().path.cmp(path))
     }
 }
 

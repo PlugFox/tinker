@@ -8,6 +8,7 @@
 
 pub mod builtin;
 pub mod changes;
+pub mod check;
 pub mod cli;
 pub mod command;
 pub mod ctx;
@@ -17,15 +18,18 @@ pub mod groups;
 pub mod path;
 pub mod program;
 pub mod registry;
+pub mod report;
 mod walk;
 
 pub use changes::{Applied, Change, Changes, TextEdit};
+pub use check::{Check, Scope};
 pub use command::{Command, DynCommand, DynOutput, Effect, Meta, Render};
 pub use ctx::{Access, Ctx};
 pub use error::{Error, Exit, Status};
 pub use groups::{GROUPS, Group};
 pub use program::{Found, Program};
 pub use registry::Registry;
+pub use report::{Diagnostic, Location, Position, Report, Severity, Span};
 
 #[cfg(test)]
 mod test_support;

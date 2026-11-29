@@ -6,9 +6,13 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Command, Ctx, Effect, Error, Meta, Registry, Render, doctor::Doctor, path::mcp_name};
+use crate::{
+    Command, Ctx, Effect, Error, Meta, Registry, Render, check::CheckAll, doctor::Doctor,
+    path::mcp_name,
+};
 
 pub fn register(registry: &mut Registry) {
+    registry.add(CheckAll);
     registry.add(Commands);
     registry.add(Doctor);
 }
@@ -110,6 +114,8 @@ mod tests {
         assert_eq!(
             commands,
             json!([
+                {"path": ["check"], "name": "check", "summary": "Run registered checks",
+                 "toolset": "check", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["commands"], "name": "commands", "summary": "List registered commands",
                  "toolset": "commands", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["doctor"], "name": "doctor", "summary": "Report optional external programs",
@@ -132,6 +138,7 @@ mod tests {
         assert_eq!(
             output,
             concat!(
+                "check  Run registered checks\n",
                 "commands  List registered commands\n",
                 "doctor  Report optional external programs\n",
                 "flutter generate a  Generate A\n",

@@ -76,8 +76,9 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
   such as `-o` and `--fix`. It shows a diff with `--dry-run`. Applying changes validates the
   whole set before writing and replaces each file atomically. The MCP server will apply
   changes only with `apply: true`.
-- **A checking command** implements `Check`: its output is a report of diagnostics, and it
-  joins `tinker check`, the baseline, SARIF and the Action without further code.
+- **A checking command** implements `Check`, returns a report of diagnostics and registers
+  with `Registry::add_check`. It receives workspace paths through `Check::input_for` when
+  invoked by `tinker check`. Baselines, SARIF and the Action share the diagnostic model.
 - **Exit codes**: 0 success, 1 findings, 2 usage error, 3 a missing external program, 4 a
   failure.
 - **Adding a command** is one module in its domain crate plus a line in that crate's
@@ -104,11 +105,15 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
 
 ## Diagnostics
 
-One model for everything that reports a finding, shared by `check` and by every domain
-command that inspects something: a location (file, range, or a node path for a model, a
-JSON pointer for a document), a severity, a code naming the rule, a message, an optional
-fix, and the provenance of the rule. The CLI renders it as text, JSON, SARIF and GitHub
-annotations (docs/frontends.md).
+The [diagnostic report](../crates/tinker_core/src/report.rs) represents file locations,
+JSON pointers and model nodes. File spans start at line one and column one. Text and
+JSON order findings by path, starting position and rule code. JSON includes the counts
+by severity and any proposed fixes. An error makes the report exit with status 1.
+
+`tinker check [PATH]...` collects reports from every registered checker. An empty
+selection checks the workspace root. A checker failure is a workspace error diagnostic
+that includes the checker name and the original error. The remaining checkers still run.
+SARIF and GitHub annotations use the same model (docs/frontends.md).
 
 ## Threads
 

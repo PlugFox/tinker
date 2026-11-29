@@ -1,0 +1,25 @@
+# #15: the diagnostic report and aggregate checker.
+
+[[mutant]]
+name = "mutant_report_unsorted"
+breaks = "text diagnostics keep their insertion order"
+package = "tinker_core"
+test = "report::tests::text_lists_diagnostics_by_path_and_position"
+
+[[mutant]]
+name = "mutant_report_errors_not_findings"
+breaks = "a report with errors still exits successfully"
+package = "tinker_core"
+test = "report::tests::an_error_is_a_finding_and_a_warning_is_not"
+
+[[mutant]]
+name = "mutant_check_skips_the_last_checker"
+breaks = "the aggregate leaves the last checker out"
+package = "tinker_core"
+test = "check::tests::check_runs_every_checker_once_and_merges_their_reports"
+
+[[mutant]]
+name = "mutant_check_stops_at_a_failure"
+breaks = "a failed checker ends the aggregate run"
+package = "tinker_core"
+test = "check::tests::a_failing_checker_is_reported_and_the_others_still_run"

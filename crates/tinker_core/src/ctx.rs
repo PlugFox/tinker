@@ -1,10 +1,12 @@
-//! The workspace root and registered command metadata available to a running command.
+//! The workspace and registry resources available to a running command.
 
 use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
+use crate::check::DynCheck;
 use crate::{Error, Found, Meta, Program, program};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +19,7 @@ pub enum Access {
 pub struct Ctx {
     root: PathBuf,
     commands: Vec<Meta>,
+    checkers: Vec<Arc<dyn DynCheck>>,
     programs: Vec<&'static Program>,
     program_path: Option<OsString>,
 }
@@ -28,12 +31,19 @@ impl Ctx {
     ///
     /// Returns an error if the root cannot be made absolute.
     pub fn new(root: impl AsRef<Path>, commands: Vec<Meta>) -> Result<Self, Error> {
-        Self::with_programs(root, commands, Vec::new(), std::env::var_os("PATH"))
+        Self::with_registry(
+            root,
+            commands,
+            Vec::new(),
+            Vec::new(),
+            std::env::var_os("PATH"),
+        )
     }
 
-    pub(crate) fn with_programs(
+    pub(crate) fn with_registry(
         root: impl AsRef<Path>,
         commands: Vec<Meta>,
+        checkers: Vec<Arc<dyn DynCheck>>,
         programs: Vec<&'static Program>,
         program_path: Option<OsString>,
     ) -> Result<Self, Error> {
@@ -42,6 +52,7 @@ impl Ctx {
         Ok(Self {
             root,
             commands,
+            checkers,
             programs,
             program_path,
         })
@@ -55,6 +66,10 @@ impl Ctx {
     #[must_use]
     pub fn commands(&self) -> &[Meta] {
         &self.commands
+    }
+
+    pub(crate) fn checkers(&self) -> &[Arc<dyn DynCheck>] {
+        &self.checkers
     }
 
     /// The registry's program declarations, ordered by ID.
