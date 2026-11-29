@@ -1,0 +1,36 @@
+[package]
+name = "tinker_svg"
+description = "SVG tools, including a Flutter CustomPainter generator."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+autotests = false
+
+[package.metadata.tinker]
+layer = "domain"
+
+[dependencies]
+clap.workspace = true
+schemars.workspace = true
+serde.workspace = true
+tinker_core = { path = "../tinker_core" }
+usvg.workspace = true
+
+[dev-dependencies]
+datatest-stable.workspace = true
+insta.workspace = true
+tinker_testkit.workspace = true
+
+[[test]]
+name = "fixtures"
+harness = false
+
+[[test]]
+name = "slow"
+harness = false
+
+[lints]
+workspace = true

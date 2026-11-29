@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24">
+  <g fill="none" stroke="#336699" stroke-width="2">
+    <path d="M2 8 L8 2 L14 8" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="8"/>
+    <path d="M2 17 L8 11 L14 17" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M17 8 L23 2 L29 8" stroke-linecap="square" stroke-linejoin="bevel"/>
+  </g>
+</svg>

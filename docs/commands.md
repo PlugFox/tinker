@@ -90,11 +90,10 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 
 ## svg -- vector images and badges
 
-- **SVG to Flutter code.** usvg normalizes the file -- transforms applied, shapes turned
-  into paths, styles resolved, text turned into outlines -- and the result is emitted as
-  `Path` operations inside a `CustomPainter`. Fill rules, gradients and clips translate;
-  masks and filters do not and are reported. Coordinates are rounded to keep the code
-  small.
+- **SVG to Flutter code.** `flutter generate svg2canvas` generates a `CustomPainter` from
+  normalized SVG geometry. It preserves fill rules, gradients, strokes, clips and group
+  opacity. It reports and omits elements that use masks, filters, patterns, raster images,
+  text or dashed strokes. Coordinates are rounded to keep the Dart source small.
 - **Checks.** Features a target renderer does not support (filters, `<style>` sheets, some
   masks in flutter_svg); constraints of an icon pipeline: a single colour, a size limit, a
   `viewBox`.

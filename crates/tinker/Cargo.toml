@@ -14,7 +14,8 @@ publish.workspace = true
 layer = "bin"
 
 [features]
-default = []
+default = ["svg"]
+svg = ["dep:tinker_svg"]
 
 [[bin]]
 name = "tinker"
@@ -22,6 +23,7 @@ path = "src/main.rs"
 
 [dependencies]
 tinker_core = { path = "../tinker_core" }
+tinker_svg = { path = "../tinker_svg", optional = true }
 
 [lints]
 workspace = true

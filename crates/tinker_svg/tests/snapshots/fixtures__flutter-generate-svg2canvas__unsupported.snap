@@ -1,0 +1,35 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+lib/icon_painter.dart: InPainter, 0 paths, 496 bytes
+in.svg: warning[svg2canvas/dash]: Skipped path #dashed using an unsupported dash
+in.svg: warning[svg2canvas/filter]: Skipped group using an unsupported filter
+in.svg: warning[svg2canvas/image]: Skipped image #raster using an unsupported image
+in.svg: warning[svg2canvas/mask]: Skipped rect #masked using an unsupported mask
+in.svg: warning[svg2canvas/pattern]: Skipped rect #patterned using an unsupported pattern
+in.svg: warning[svg2canvas/text]: Skipped text #label using an unsupported text
+0 errors, 6 warnings
+wrote lib/icon_painter.dart
+--- file lib/icon_painter.dart
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// tinker flutter generate svg2canvas in.svg -o lib/icon_painter.dart
+
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show CustomPainter;
+
+class InPainter extends CustomPainter {
+  const InPainter();
+
+  @override
+  void paint(ui.Canvas canvas, ui.Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 24);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant InPainter oldDelegate) => false;
+}

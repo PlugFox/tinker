@@ -57,6 +57,9 @@ ignore = "0.4"
 similar = "2"
 semver = "1"
 
+# SVG normalization for the SVG domain.
+usvg = { version = "0.50", default-features = false }
+
 # The fixture and slow test harnesses (D-021).
 datatest-stable = "0.3"
 insta = "1"

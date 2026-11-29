@@ -1,0 +1,34 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+lib/icon_painter.dart: InPainter, 1 path, 689 bytes
+wrote lib/icon_painter.dart
+--- file lib/icon_painter.dart
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// tinker flutter generate svg2canvas in.svg -o lib/icon_painter.dart --precision 0
+
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show CustomPainter;
+
+class InPainter extends CustomPainter {
+  const InPainter();
+
+  @override
+  void paint(ui.Canvas canvas, ui.Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 24);
+    final p0 = ui.Path()
+      ..moveTo(1, 3)
+      ..lineTo(7, 7)
+      ..lineTo(10, 3)
+      ..close();
+    canvas.drawPath(p0, ui.Paint()..color = const ui.Color(0xFF000000));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant InPainter oldDelegate) => false;
+}

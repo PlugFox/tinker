@@ -1,0 +1,37 @@
+# #36: SVG to a Flutter CustomPainter.
+
+[[mutant]]
+name = "mutant_svg_cubic_as_line"
+breaks = "a cubic curve is emitted as a line to its end"
+package = "tinker_svg"
+test = "emit::tests::every_segment_becomes_its_dart_call"
+
+[[mutant]]
+name = "mutant_svg_transform_ignored"
+breaks = "path coordinates stay in the local coordinate system"
+package = "tinker_svg"
+test = "emit::tests::a_nested_transform_is_applied_to_the_points"
+
+[[mutant]]
+name = "mutant_svg_view_box_unscaled"
+breaks = "the drawing does not scale to its canvas"
+package = "tinker_svg"
+test = "emit::tests::the_drawing_scales_from_its_size_to_the_canvas"
+
+[[mutant]]
+name = "mutant_svg_even_odd_lost"
+breaks = "the even-odd fill type is missing"
+package = "tinker_svg"
+test = "emit::tests::the_fill_rule_is_kept"
+
+[[mutant]]
+name = "mutant_svg_precision_ignored"
+breaks = "coordinates have their unrounded precision"
+package = "tinker_svg"
+test = "emit::tests::coordinates_are_rounded_to_the_precision"
+
+[[mutant]]
+name = "mutant_svg_unsupported_silent"
+breaks = "unsupported SVG elements are omitted without warnings"
+package = "tinker_svg"
+test = "convert::tests::what_does_not_translate_is_reported"

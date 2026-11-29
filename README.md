@@ -20,8 +20,9 @@ tinker complements the tools a project already has -- formatters, type checkers,
 linters -- and covers what they leave out. It does not replace them.
 
 **Status: foundation.** The CLI builds from the typed command registry.
-`tinker commands` lists the available commands. The design lives in [docs/](docs/)
-and upcoming work in GitHub issues.
+`tinker commands` lists the available commands. Generate a Flutter painter with
+`tinker flutter generate svg2canvas icon.svg -o lib/icon_painter.dart`.
+The design lives in [docs/](docs/) and upcoming work in GitHub issues.
 
 ## Setting up
 

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24">
+  <defs>
+    <clipPath id="bounds"><rect x="2" y="2" width="20" height="17"/></clipPath>
+    <clipPath id="union" clip-path="url(#bounds)" transform="translate(1 0)">
+      <circle cx="9" cy="11" r="7"/>
+      <path d="M10 4 H23 V18 H10 Z M12 6 H15 V9 H12 Z" clip-rule="evenodd"/>
+    </clipPath>
+    <clipPath id="relative" clipPathUnits="objectBoundingBox">
+      <circle cx=".5" cy=".5" r=".5"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(2 1)" clip-path="url(#union)">
+    <rect width="26" height="22" fill="#227799"/>
+    <rect x="4" y="4" width="12" height="12" clip-path="url(#relative)" fill="#dd6633"/>
+  </g>
+</svg>

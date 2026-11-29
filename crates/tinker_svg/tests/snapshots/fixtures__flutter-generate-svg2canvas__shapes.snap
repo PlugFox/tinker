@@ -1,0 +1,89 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+lib/icon_painter.dart: InPainter, 7 paths, 2.5 KiB
+wrote lib/icon_painter.dart
+--- file lib/icon_painter.dart
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// tinker flutter generate svg2canvas in.svg -o lib/icon_painter.dart
+
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show CustomPainter;
+
+class InPainter extends CustomPainter {
+  const InPainter();
+
+  @override
+  void paint(ui.Canvas canvas, ui.Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 24);
+    final p0 = ui.Path()
+      ..moveTo(2, 2)
+      ..lineTo(8, 2)
+      ..lineTo(8, 6)
+      ..lineTo(2, 6)
+      ..close();
+    canvas.drawPath(p0, ui.Paint()..color = const ui.Color(0xFF336699));
+    final p1 = ui.Path()
+      ..moveTo(13, 2)
+      ..lineTo(17, 2)
+      ..cubicTo(17.55, 2, 18, 2.45, 18, 3)
+      ..lineTo(18, 5)
+      ..cubicTo(18, 5.55, 17.55, 6, 17, 6)
+      ..lineTo(13, 6)
+      ..cubicTo(12.45, 6, 12, 5.55, 12, 5)
+      ..lineTo(12, 3)
+      ..cubicTo(12, 2.45, 12.45, 2, 13, 2)
+      ..close();
+    canvas.drawPath(p1, ui.Paint()..color = const ui.Color(0xFF884422));
+    final p2 = ui.Path()
+      ..moveTo(8, 12)
+      ..cubicTo(8, 13.66, 6.66, 15, 5, 15)
+      ..cubicTo(3.34, 15, 2, 13.66, 2, 12)
+      ..cubicTo(2, 10.34, 3.34, 9, 5, 9)
+      ..cubicTo(6.66, 9, 8, 10.34, 8, 12)
+      ..close();
+    canvas.drawPath(p2, ui.Paint()..color = const ui.Color(0xFF000000));
+    final p3 = ui.Path()
+      ..moveTo(18, 12)
+      ..cubicTo(18, 13.1, 16.66, 14, 15, 14)
+      ..cubicTo(13.34, 14, 12, 13.1, 12, 12)
+      ..cubicTo(12, 10.9, 13.34, 10, 15, 10)
+      ..cubicTo(16.66, 10, 18, 10.9, 18, 12)
+      ..close();
+    canvas.drawPath(p3, ui.Paint()..color = const ui.Color(0xFF000000));
+    final p4 = ui.Path()
+      ..moveTo(2, 18)
+      ..lineTo(8, 20);
+    canvas.drawPath(p4, ui.Paint()..color = const ui.Color(0xFF000000));
+    canvas.drawPath(p4, ui.Paint()..color = const ui.Color(0xFF223344)
+    ..style = ui.PaintingStyle.stroke
+    ..strokeWidth = 1
+    ..strokeCap = ui.StrokeCap.butt
+    ..strokeJoin = ui.StrokeJoin.miter
+    ..strokeMiterLimit = 4);
+    final p5 = ui.Path()
+      ..moveTo(10, 18)
+      ..lineTo(13, 21)
+      ..lineTo(16, 18);
+    canvas.drawPath(p5, ui.Paint()..color = const ui.Color(0xFF445566)
+    ..style = ui.PaintingStyle.stroke
+    ..strokeWidth = 1
+    ..strokeCap = ui.StrokeCap.butt
+    ..strokeJoin = ui.StrokeJoin.miter
+    ..strokeMiterLimit = 4);
+    final p6 = ui.Path()
+      ..moveTo(18, 21)
+      ..lineTo(21, 17)
+      ..lineTo(24, 21)
+      ..close();
+    canvas.drawPath(p6, ui.Paint()..color = const ui.Color(0xFF775533));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant InPainter oldDelegate) => false;
+}

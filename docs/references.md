@@ -77,6 +77,7 @@ How a project may be used:
 | Project | Licence | Use | For |
 |---|---|---|---|
 | usvg, resvg | Apache-2.0 OR MIT | depend | normalizing and rasterizing SVG |
+| Flutter SDK | BSD-3-Clause | run (dev) | analyzing generated Flutter painters |
 | image, image-webp | MIT OR Apache-2.0 | depend | decoding and encoding raster formats |
 | oxipng | MIT | depend | lossless PNG optimization |
 | kamadak-exif | BSD-2-Clause | depend | reading EXIF |

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="24">
+  <defs>
+    <mask id="empty-mask"/>
+    <filter id="blur"><feGaussianBlur stdDeviation="1"/></filter>
+    <pattern id="empty-pattern" width="0" height="0"/>
+  </defs>
+  <style>.filtered { filter: url(#blur); }</style>
+  <rect id="masked" x="1" y="1" width="10" height="10" mask="url(#empty-mask)"/>
+  <rect id="filtered" x="14" y="1" width="10" height="10" class="filtered"/>
+  <rect id="patterned" x="1" y="13" width="10" height="10" fill="url(#empty-pattern) #225577" stroke="#335566"/>
+  <image id="raster" href="raster.png" x="12" y="13" width="8" height="8"/>
+  <text id="label" x="16" y="15">Sample</text>
+  <path id="dashed" d="M2 2 L10 4 L2 10 Z" fill="#225577" stroke="#336699" stroke-dasharray="2 1"/>
+</svg>

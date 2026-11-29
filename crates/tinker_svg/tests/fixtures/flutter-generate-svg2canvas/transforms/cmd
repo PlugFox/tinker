@@ -1,0 +1,1 @@
+flutter generate svg2canvas in.svg -o lib/icon_painter.dart

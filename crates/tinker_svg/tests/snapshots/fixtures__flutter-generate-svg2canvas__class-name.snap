@@ -1,0 +1,36 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+lib/icon_painter.dart: BadgePainter, 1 path, 838 bytes
+wrote lib/icon_painter.dart
+--- file lib/icon_painter.dart
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// tinker flutter generate svg2canvas in.svg -o lib/icon_painter.dart --class BadgePainter
+
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show CustomPainter;
+
+class BadgePainter extends CustomPainter {
+  const BadgePainter();
+
+  @override
+  void paint(ui.Canvas canvas, ui.Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 24);
+    final p0 = ui.Path()
+      ..moveTo(20, 12)
+      ..cubicTo(20, 16.42, 16.42, 20, 12, 20)
+      ..cubicTo(7.58, 20, 4, 16.42, 4, 12)
+      ..cubicTo(4, 7.58, 7.58, 4, 12, 4)
+      ..cubicTo(16.42, 4, 20, 7.58, 20, 12)
+      ..close();
+    canvas.drawPath(p0, ui.Paint()..color = const ui.Color(0xFF663399));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant BadgePainter oldDelegate) => false;
+}

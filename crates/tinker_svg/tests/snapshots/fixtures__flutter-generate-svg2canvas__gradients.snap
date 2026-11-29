@@ -1,0 +1,50 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+lib/icon_painter.dart: InPainter, 3 paths, 1.8 KiB
+wrote lib/icon_painter.dart
+--- file lib/icon_painter.dart
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// tinker flutter generate svg2canvas in.svg -o lib/icon_painter.dart
+
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/rendering.dart' show CustomPainter;
+
+class InPainter extends CustomPainter {
+  const InPainter();
+
+  @override
+  void paint(ui.Canvas canvas, ui.Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32, size.height / 24);
+    final p0 = ui.Path()
+      ..moveTo(1, 2)
+      ..lineTo(9, 2)
+      ..lineTo(9, 16)
+      ..lineTo(1, 16)
+      ..close();
+    canvas.drawPath(p0, ui.Paint()..shader = ui.Gradient.linear(ui.Offset(0, 0), ui.Offset(8, 0), <ui.Color>[const ui.Color(0xCC224477), const ui.Color(0x85FFBB33)], <double>[0, 1], ui.TileMode.clamp, Float64List.fromList(<double>[0.9781476, 0.20791169, 0, 0, -0.20791169, 0.9781476, 0, 0, 0, 0, 1, 0, 2, 1, 0, 1])));
+    final p1 = ui.Path()
+      ..moveTo(11, 2)
+      ..lineTo(19, 2)
+      ..lineTo(19, 16)
+      ..lineTo(11, 16)
+      ..close();
+    canvas.drawPath(p1, ui.Paint()..shader = ui.Gradient.linear(ui.Offset(0, 0), ui.Offset(0.35, 0), <ui.Color>[const ui.Color(0xFF228855), const ui.Color(0xFFAADD77)], <double>[0, 1], ui.TileMode.mirror, Float64List.fromList(<double>[8, 0, 0, 0, 0, 14, 0, 0, 0, 0, 1, 0, 11, 2, 0, 1])));
+    final p2 = ui.Path()
+      ..moveTo(21, 3.47)
+      ..lineTo(29, 4.03)
+      ..lineTo(29, 18.03)
+      ..lineTo(21, 17.47)
+      ..close();
+    canvas.drawPath(p2, ui.Paint()..shader = ui.Gradient.radial(ui.Offset(0.5, 0.5), 0.4, <ui.Color>[const ui.Color(0xFF4488EE), const ui.Color(0xFFCCDDEE)], <double>[0, 1], ui.TileMode.repeated, Float64List.fromList(<double>[8, 0.5594145, 0, 0, 0, 14, 0, 0, 0, 0, 1, 0, 21, 3.4684632, 0, 1]), ui.Offset(0.3, 0.35), 0));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant InPainter oldDelegate) => false;
+}
