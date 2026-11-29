@@ -122,6 +122,7 @@ How a project may be used:
 | Project | Licence | Use | For |
 |---|---|---|---|
 | ARB format, ICU MessageFormat | -- | format | localization files and messages |
+| serde-saphyr | MIT OR Apache-2.0 | depend | Flutter l10n.yaml settings |
 | Dart VM Service protocol | BSD-3-Clause | format | attaching to a running Flutter app |
 | adb_client | check at import | depend | the adb server protocol in Rust |
 | Android platform tools (`adb`) | Apache-2.0 | run | Android devices |

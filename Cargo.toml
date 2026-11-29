@@ -52,6 +52,7 @@ serde_ignored = "0.1"
 serde_path_to_error = "0.1"
 # Keep JSON key order the same in isolated and workspace builds.
 serde_json = { version = "1", features = ["preserve_order"] }
+serde-saphyr = "2"
 
 # The MCP frontend (D-004).
 filedescriptor = "0.8"

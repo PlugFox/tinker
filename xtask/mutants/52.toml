@@ -1,0 +1,23 @@
+[[mutant]]
+name = "mutant_l10n_missing_key_ignored"
+breaks = "locale bundles may omit template keys"
+package = "tinker_l10n"
+test = "tests::bundle_checks_compare_keys_and_nested_placeholders"
+
+[[mutant]]
+name = "mutant_l10n_placeholder_mismatch_ignored"
+breaks = "translated messages may change their placeholders"
+package = "tinker_l10n"
+test = "tests::bundle_checks_compare_keys_and_nested_placeholders"
+
+[[mutant]]
+name = "mutant_l10n_other_optional"
+breaks = "nested ICU choice arguments may omit their fallback"
+package = "tinker_l10n"
+test = "tests::the_icu_parser_walks_nested_branches_and_requires_other"
+
+[[mutant]]
+name = "mutant_l10n_unused_keys_ignored"
+breaks = "unreferenced template keys are accepted"
+package = "tinker_l10n"
+test = "tests::project_conventions_use_the_configured_template_and_dart_receivers"

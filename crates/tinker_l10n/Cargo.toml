@@ -1,0 +1,28 @@
+[package]
+name = "tinker_l10n"
+description = "Check and exchange Flutter localization resources."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.tinker]
+layer = "domain"
+
+[dependencies]
+clap.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde-saphyr.workspace = true
+tinker_core = { path = "../tinker_core" }
+tinker_syntax = { workspace = true, features = ["dart"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tinker_testkit.workspace = true
+
+[lints]
+workspace = true

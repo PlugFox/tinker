@@ -1572,6 +1572,7 @@ dependencies = [
  "clap",
  "tinker_action",
  "tinker_core",
+ "tinker_l10n",
  "tinker_lint",
  "tinker_mcp",
  "tinker_svg",
@@ -1611,6 +1612,21 @@ dependencies = [
  "similar",
  "tempfile",
  "toml_edit",
+]
+
+[[package]]
+name = "tinker_l10n"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "schemars",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "tempfile",
+ "tinker_core",
+ "tinker_syntax",
+ "tinker_testkit",
 ]
 
 [[package]]

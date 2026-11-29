@@ -171,13 +171,14 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 
 ## l10n -- localization
 
-- ARB checks: keys missing in a locale, placeholders that differ between locales, ICU
-  plural and select forms, keys no code uses.
+- `flutter l10n check` uses Flutter's `l10n.yaml` settings and defaults to
+  `lib/l10n/app_en.arb`. It checks missing keys, placeholder compatibility,
+  nested ICU choices and unused Dart references. The parser follows Flutter's
+  apostrophe escaping option.
 - Hard-coded user-facing strings in Dart widgets, found with tree-sitter.
 - Exchange with translators: export to CSV or XLIFF and import back; ARB formatting as a
   safe fix; pseudo-localization -- accented, lengthened strings -- to catch layouts that
   overflow before a real translation does.
-- An ICU MessageFormat parser: an existing crate if one fits, else a small one of our own.
 
 ## flutter -- a running Flutter app
 
