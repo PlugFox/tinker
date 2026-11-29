@@ -108,11 +108,17 @@ fn aggregate_check_follows_generated_bindings_from_the_shader_and_included_heade
     assert_eq!(exit, Exit::Success, "{output}");
     let current = fs::read(root.path().join(DART)).unwrap();
     assert_eq!(run(root.path(), &["check"]).0, Exit::Success);
-    fs::write(root.path().join(HEADER), "uniform vec3 tint;\n").unwrap();
+    let header = root.path().join(HEADER);
+    let changed = fs::read_to_string(&header).unwrap().replace(
+        "uniform vec4 tint;",
+        "uniform vec4 tint;\nuniform float exposure;",
+    );
+    fs::write(header, changed).unwrap();
     for path in [SHADER, HEADER, DART] {
         let (exit, output) = run(root.path(), &["check", path]);
         assert_eq!(exit, Exit::Findings, "{output}");
         assert!(output.contains("shader/stale-uniforms"), "{output}");
+        assert!(output.contains("Regenerate"), "{output}");
         assert!(output.contains(DART), "{output}");
     }
     assert_eq!(fs::read(root.path().join(DART)).unwrap(), current);
