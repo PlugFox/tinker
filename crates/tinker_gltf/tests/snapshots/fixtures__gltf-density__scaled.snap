@@ -1,0 +1,128 @@
+---
+source: crates/tinker_gltf/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+{
+  "path": "model.gltf",
+  "scene": 0,
+  "voxel_resolution": 4,
+  "total_triangles": 1,
+  "meshes": [
+    {
+      "mesh": 0,
+      "name": "Hull",
+      "triangles": 1,
+      "degenerate_triangles": 0,
+      "bounds": {
+        "min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "max": [
+          3.0,
+          4.0,
+          0.0
+        ]
+      },
+      "bounding_box_area": 24.0,
+      "surface_area": 6.0,
+      "triangles_per_bounding_box_area": 0.041666666666666664,
+      "triangles_per_surface_area": 0.16666666666666666,
+      "edge_lengths": {
+        "minimum": 3.0,
+        "maximum": 5.0,
+        "mean": 4.0,
+        "histogram": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1
+        ]
+      },
+      "voxel_size": 1.0,
+      "voxel_clusters": [
+        {
+          "min_cell": [
+            1,
+            1,
+            0
+          ],
+          "max_cell": [
+            1,
+            1,
+            0
+          ],
+          "voxels": 1,
+          "triangles": 1,
+          "peak_cell_triangles": 1
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "node": 0,
+      "name": "Scaled hull",
+      "mesh": 0,
+      "triangle_share": 1.0,
+      "triangles": 1,
+      "degenerate_triangles": 0,
+      "bounds": {
+        "min": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "max": [
+          6.0,
+          8.0,
+          0.0
+        ]
+      },
+      "bounding_box_area": 96.0,
+      "surface_area": 24.0,
+      "triangles_per_bounding_box_area": 0.010416666666666666,
+      "triangles_per_surface_area": 0.041666666666666664,
+      "edge_lengths": {
+        "minimum": 6.0,
+        "maximum": 10.0,
+        "mean": 8.0,
+        "histogram": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1
+        ]
+      },
+      "voxel_size": 2.0,
+      "voxel_clusters": [
+        {
+          "min_cell": [
+            1,
+            1,
+            0
+          ],
+          "max_cell": [
+            1,
+            1,
+            0
+          ],
+          "voxels": 1,
+          "triangles": 1,
+          "peak_cell_triangles": 1
+        }
+      ]
+    }
+  ]
+}

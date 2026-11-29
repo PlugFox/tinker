@@ -1,0 +1,1 @@
+gltf density model.gltf --voxel-resolution 4 --format json

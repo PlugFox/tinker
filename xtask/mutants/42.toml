@@ -1,0 +1,49 @@
+# #42: Dense nodes and shared binary model access.
+
+[[mutant]]
+name = "mutant_gltf_density_local_node"
+breaks = "node areas use mesh coordinates instead of world coordinates"
+package = "tinker_gltf"
+test = "density::tests::node_instances_inherit_parent_transforms_and_rank_by_triangle_share"
+
+[[mutant]]
+name = "mutant_gltf_density_unsorted_nodes"
+breaks = "node rows omit the triangle-share ranking"
+package = "tinker_gltf"
+test = "density::tests::node_instances_inherit_parent_transforms_and_rank_by_triangle_share"
+
+[[mutant]]
+name = "mutant_gltf_density_strip_fan_ignored"
+breaks = "triangle strips and fans are omitted from analysis"
+package = "tinker_gltf"
+test = "density::tests::strips_and_fans_expand_to_triangles_and_lines_are_skipped"
+
+[[mutant]]
+name = "mutant_gltf_density_surface_ignored"
+breaks = "triangles contribute no area to the mesh surface"
+package = "tinker_gltf"
+test = "density::tests::bounding_box_area_surface_area_and_edge_distribution_are_independent"
+
+[[mutant]]
+name = "mutant_gltf_density_edges_ignored"
+breaks = "the edge-length histogram contains no edge incidences"
+package = "tinker_gltf"
+test = "density::tests::bounding_box_area_surface_area_and_edge_distribution_are_independent"
+
+[[mutant]]
+name = "mutant_gltf_density_voxel_neighbors_ignored"
+breaks = "adjacent occupied voxels remain separate clusters"
+package = "tinker_gltf"
+test = "density::tests::the_voxel_grid_joins_face_neighbors_and_preserves_separate_clusters"
+
+[[mutant]]
+name = "mutant_gltf_view_length_ignored"
+breaks = "accessors can read past the declared bounds of their buffer view"
+package = "tinker_gltf"
+test = "density::tests::invalid_references_and_short_accessors_fail_without_panicking"
+
+[[mutant]]
+name = "mutant_gltf_resource_escapes_workspace"
+breaks = "a relative model resource resolves outside the workspace"
+package = "tinker_gltf"
+test = "density::tests::model_resources_cannot_escape_the_workspace"

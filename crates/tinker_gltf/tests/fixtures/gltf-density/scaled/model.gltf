@@ -1,0 +1,10 @@
+{
+  "asset": {"version": "2.0"},
+  "buffers": [{"byteLength": 48, "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAABAQAAAAAAAAAAAAAAAAAAAgEAAAAAAAABAQAAAgEAAAAAA"}],
+  "bufferViews": [{"buffer": 0, "byteLength": 48}],
+  "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [3, 4, 0]}],
+  "meshes": [{"name": "Hull", "primitives": [{"attributes": {"POSITION": 0}}]}],
+  "nodes": [{"name": "Scaled hull", "mesh": 0, "scale": [2, 2, 2]}],
+  "scenes": [{"nodes": [0]}],
+  "scene": 0
+}

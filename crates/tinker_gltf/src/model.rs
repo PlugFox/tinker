@@ -9,7 +9,7 @@ use gltf::accessor::{DataType, Dimensions};
 use gltf::json::validation::{Checked, Error as ValidationError};
 use gltf::{Accessor, Document, Primitive, Semantic, buffer};
 use serde_json::Value;
-use tinker_core::{Ctx, Error};
+use tinker_core::{Access, Ctx, Error};
 
 #[derive(Debug)]
 pub(crate) struct Model {
@@ -45,10 +45,7 @@ impl Model {
         let json = serde_json::from_slice(json_bytes).map_err(|error| invalid(&error))?;
         let root = core_root(json_bytes, &json).map_err(|error| invalid(&error))?;
         let document = checked_document(root).map_err(|error| invalid(&error))?;
-        let directory = Path::new(&name)
-            .parent()
-            .unwrap_or(Path::new(""))
-            .to_owned();
+        let directory = resource_directory(ctx, path)?;
         let buffers = load_buffers(
             ctx,
             &directory,
@@ -74,13 +71,22 @@ impl Model {
         resource(ctx, &self.directory, uri)
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "glTF APIs return view handles by value"
+    )]
     pub(crate) fn view_bytes(&self, view: buffer::View<'_>) -> Result<&[u8], Error> {
         let index = view.index();
         let bytes = self.buffers.get(view.buffer().index()).ok_or_else(|| {
             Error::Failed(format!("buffer view {index} references a missing buffer"))
         })?;
         let start = view.offset();
-        let end = start.checked_add(view.length());
+        // Mutant (`mutant_gltf_view_length_ignored`): allow reading through the end of the buffer.
+        let end = if cfg!(mutant = "mutant_gltf_view_length_ignored") {
+            Some(bytes.len())
+        } else {
+            start.checked_add(view.length())
+        };
         end.and_then(|end| bytes.get(start..end)).ok_or_else(|| {
             Error::Failed(format!(
                 "buffer view {index} extends beyond its available buffer"
@@ -134,8 +140,18 @@ impl Model {
         {
             return Err(accessor_error(accessor.index(), "unsupported index type"));
         }
-        self.collect_elements(accessor, |bytes| bytes.map_or(0, unsigned))
-            .map(Some)
+        let sentinel = match accessor.data_type() {
+            DataType::U8 => u32::from(u8::MAX),
+            DataType::U16 => u32::from(u16::MAX),
+            DataType::U32 => u32::MAX,
+            _ => unreachable!("index type was checked before decoding"),
+        };
+        let index = accessor.index();
+        let indices = self.collect_elements(accessor, |bytes| bytes.map_or(0, unsigned))?;
+        if indices.contains(&sentinel) {
+            return Err(accessor_error(index, "contains a primitive restart index"));
+        }
+        Ok(Some(indices))
     }
 
     pub(crate) fn vertex_weights(&self, accessor: Accessor<'_>) -> Result<Vec<[f32; 4]>, Error> {
@@ -200,6 +216,10 @@ impl Model {
     }
 
     /// Decode interleaving and sparse overrides. Absent base elements represent zeroes.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "glTF APIs return accessor handles by value"
+    )]
     pub(crate) fn accessor_elements(
         &self,
         accessor: Accessor<'_>,
@@ -425,6 +445,22 @@ fn load_buffers(
     Ok(buffers)
 }
 
+fn resource_directory(ctx: &Ctx, model: &Path) -> Result<PathBuf, Error> {
+    let directory = model.parent().unwrap_or(Path::new(""));
+    if directory.is_relative() {
+        return Ok(directory.to_owned());
+    }
+    if let Ok(relative) = directory.strip_prefix(ctx.root()) {
+        return Ok(relative.to_owned());
+    }
+    let root = ctx.resolve(Path::new("."), Access::Read)?;
+    let directory = ctx.resolve(directory, Access::Read)?;
+    Ok(directory
+        .strip_prefix(root)
+        .unwrap_or(&directory)
+        .to_owned())
+}
+
 fn resource(ctx: &Ctx, directory: &Path, uri: &str) -> Result<Vec<u8>, Error> {
     if let Some((scheme, data)) = uri.split_once(':')
         && scheme.eq_ignore_ascii_case("data")
@@ -458,7 +494,12 @@ fn resource(ctx: &Ctx, directory: &Path, uri: &str) -> Result<Vec<u8>, Error> {
     if resolved.is_absolute() {
         return Err(invalid());
     }
-    ctx.read(&resolved)
+    // Mutant (`mutant_gltf_resource_escapes_workspace`): bypass relative path containment.
+    if cfg!(mutant = "mutant_gltf_resource_escapes_workspace") {
+        ctx.read(&ctx.root().join(resolved))
+    } else {
+        ctx.read(&resolved)
+    }
 }
 
 fn percent_decode(input: &str) -> Result<Vec<u8>, Error> {
@@ -494,23 +535,21 @@ struct Chunks {
 }
 
 fn glb_chunks(bytes: &[u8]) -> Result<Chunks, &'static str> {
-    let Some(header) = bytes.first_chunk::<12>() else {
+    let Some(&[_, version, length]) = bytes.as_chunks::<4>().0.first_chunk::<3>() else {
         return Err("truncated GLB header");
     };
-    let [_, _, _, _, version @ .., a, b, c, d] = *header;
-    if u32::from_le_bytes(version) != 2 || u32::from_le_bytes([a, b, c, d]) as usize != bytes.len()
-    {
+    if u32::from_le_bytes(version) != 2 || u32::from_le_bytes(length) as usize != bytes.len() {
         return Err("invalid GLB version or length");
     }
-    let mut offset = header.len();
+    let mut offset = 12;
     let mut json = None;
     let mut bin = None;
     let mut extra = Vec::new();
     while offset < bytes.len() {
-        let Some(&[a, b, c, d, t, y, p, e]) = bytes[offset..].first_chunk::<8>() else {
+        let Some(&[length, kind]) = bytes[offset..].as_chunks::<4>().0.first_chunk::<2>() else {
             return Err("truncated GLB chunk header");
         };
-        let length = u32::from_le_bytes([a, b, c, d]) as usize;
+        let length = u32::from_le_bytes(length) as usize;
         let start = offset + 8;
         let Some(end) = start.checked_add(length).filter(|end| *end <= bytes.len()) else {
             return Err("GLB chunk extends beyond the file");
@@ -518,7 +557,6 @@ fn glb_chunks(bytes: &[u8]) -> Result<Chunks, &'static str> {
         if !length.is_multiple_of(4) {
             return Err("GLB chunk length is not four-byte aligned");
         }
-        let kind = [t, y, p, e];
         match &kind {
             b"JSON" if json.is_none() => json = Some(start..end),
             _ if json.is_none() => return Err("GLB must begin with a JSON chunk"),
