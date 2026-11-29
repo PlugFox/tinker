@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
-# The binary: the CLI, `tinker mcp` and later `tinker tui`; each domain behind a cargo
+# The binary: the CLI, GitHub Action, MCP and later TUI; each domain behind a cargo
 # feature (D-019, docs/architecture.md).
 [package.metadata.tinker]
 layer = "bin"
@@ -17,7 +17,8 @@ layer = "bin"
 dist = true
 
 [features]
-default = ["lint", "mcp", "svg"]
+default = ["action", "lint", "mcp", "svg"]
+action = ["dep:clap", "dep:tinker_action"]
 lint = ["dep:tinker_lint"]
 mcp = ["dep:clap", "dep:tinker_mcp"]
 svg = ["dep:tinker_svg"]
@@ -28,6 +29,7 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { workspace = true, optional = true }
+tinker_action = { path = "../tinker_action", optional = true }
 tinker_core = { path = "../tinker_core" }
 tinker_lint = { path = "../tinker_lint", optional = true }
 tinker_mcp = { workspace = true, optional = true }

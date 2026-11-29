@@ -1,6 +1,6 @@
 # Architecture
 
-The intended shape. The binary, core, test kit, `tinker_svg`, `tinker_mcp` and `xtask`
+The intended shape. The binary, core, test kit, `tinker_svg`, `tinker_action`, `tinker_mcp` and `xtask`
 exist. The remaining crates are planned in the issues.
 
 ## Layers
@@ -16,7 +16,7 @@ layer = "domain"
 | Layer | Crates | May depend on |
 |---|---|---|
 | bin | `tinker`: the CLI, and `tinker mcp`, `tinker tui` | everything but tools; each domain behind a cargo feature, all on by default |
-| frontend | `tinker_mcp`, `tinker_tui` | core and libs. The binary supplies their registry. |
+| frontend | `tinker_action`, `tinker_mcp`, `tinker_tui` | core and libs. The binary supplies their registry. |
 | domain | `tinker_svg`, `tinker_lint`, `tinker_shader`, ... | core and libs, never another domain unless a decision says so (D-010) |
 | lib | `tinker_testkit` (dev-only), `tinker_syntax`, ... | core; a lib registers no commands |
 | core | `tinker_core` | no workspace crate, and no async runtime |
@@ -54,8 +54,8 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
     `tinker_core`;
   - the MCP tool name is the path joined with `_` (`flutter_generate_svg2canvas`) and can
     have up to 51 characters. The default toolset is the first segment.
-- **The registry** collects every command. The CLI builds its tree from it, the MCP server its
-  tools, the TUI its menus; none of them has a list of its own.
+- **The registry** collects every command. The CLI and Action use its argument parser, the
+  MCP server uses it to build tools, and the TUI to build menus.
   - Registration is explicit (D-020): each domain crate has `pub fn register(&mut Registry)`,
     and the binary calls it under the domain's feature.
   - The registry refuses invalid paths, two commands with one path, a path inside another,

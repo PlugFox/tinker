@@ -1,5 +1,9 @@
 //! Proposed file changes, previewed or applied by a frontend.
 
+mod preview;
+
+pub use preview::Preview;
+
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};

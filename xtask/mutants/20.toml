@@ -1,0 +1,31 @@
+# #20: Composite Action output and proposal bounds.
+
+[[mutant]]
+name = "mutant_action_allows_fix_flags"
+breaks = "the Action accepts flags that request in-place fixes"
+package = "tinker_action"
+test = "tests::explicit_file_fix_options_are_rejected"
+
+[[mutant]]
+name = "mutant_action_no_sarif_overflow"
+breaks = "an opted-in workflow cannot publish diagnostics beyond the annotation cap"
+package = "tinker_action"
+test = "tests::sarif_overflow_is_opt_in_and_contains_every_finding"
+
+[[mutant]]
+name = "mutant_action_missing_binary_artifact"
+breaks = "the Action drops a proposed binary file"
+package = "tinker_action"
+test = "tests::binary_fix_is_staged_as_bytes_without_applying_it"
+
+[[mutant]]
+name = "mutant_action_summary_unescaped"
+breaks = "command output is interpreted as markup in the step summary"
+package = "tinker_action"
+test = "tests::summary_treats_command_text_as_data"
+
+[[mutant]]
+name = "mutant_action_review_unanchored"
+breaks = "the Action posts suggestions outside the pull request diff"
+package = "tinker_action"
+test = "review::tests::review_only_suggests_lines_on_the_pull_request_diff"

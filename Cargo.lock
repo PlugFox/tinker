@@ -1544,10 +1544,24 @@ name = "tinker"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "tinker_action",
  "tinker_core",
  "tinker_lint",
  "tinker_mcp",
  "tinker_svg",
+]
+
+[[package]]
+name = "tinker_action"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "schemars",
+ "serde",
+ "serde_json",
+ "similar",
+ "tempfile",
+ "tinker_core",
 ]
 
 [[package]]

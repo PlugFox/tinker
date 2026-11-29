@@ -49,23 +49,43 @@ tinker commands --format json     # the registry
 
 ## GitHub Action
 
-The binary, prebuilt, plus a small adapter. No Docker: a Docker action is slow to start and
-runs on Linux only.
+The [composite Action](../action.yml) verifies the runner's [release archive](releases.md)
+before starting the prebuilt binary. It uses the checked-out workspace and keeps
+`.tinker/cache` between runs. Use `pull_request` for contributions from forks.
 
-- The action downloads the release archive for the runner's OS and architecture and
-  verifies its checksum; release archives exist for this reason (D-005).
-- **Results.** Workflow-command annotations are capped per step, so larger results go
-  through the Checks API or a SARIF upload to code scanning (free for public repositories).
-  A step summary in Markdown always.
-- **Fixes.** A text fix becomes a suggested change in the pull request review. A binary fix
-  -- an optimized image, a generated level of detail -- becomes a commit, which needs write
-  permission and is opt-in, or an artifact.
-- **Cache.** The content-hash cache is kept between runs with the cache action, so an
-  unchanged image is not re-encoded on every push.
-- **Shader renders** run on a software rasterizer: the runners have no GPU.
-- **Safety.** It reads files from pull requests, including from forks. Decoders are pure
-  Rust where possible, with size and allocation limits against decompression bombs; the
-  documentation shows a workflow that never runs on `pull_request_target`.
+```yaml
+name: tinker
+on: [pull_request, push]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: PlugFox/tinker@v0.2.0
+        with:
+          version: v0.2.0
+```
+
+The default command is `check`. Set `command` to a registered path such as `svg check`
+and pass the ordinary command arguments as a JSON string array, for example
+`args: '["assets/icon.svg"]'`. Arguments go directly to the typed CLI parser.
+
+The Action always writes a step summary and returns the command's status. It emits up to
+ten annotations per severity and counts those omitted. Set `overflow: sarif` to send the
+full report to code scanning when that limit is reached. For uploads from `push`,
+`workflow_dispatch` or a same-repository pull request, enable code scanning and grant
+`security-events: write` to the job.
+
+The Action previews proposed changes. Set `suggestions: 'true'` to post text suggestions
+on a same-repository pull request with `pull-requests: write`. Check out the pull
+request's `github.event.pull_request.head.sha` with `fetch-depth: 0` so suggestions can be
+anchored to the diff. The review step uses Git and GitHub CLI. Set `binary-fixes: 'true'`
+to upload proposed binary files under their workspace-relative paths. The fix options
+request safe fixes when running `check`.
 
 ## MCP server
 

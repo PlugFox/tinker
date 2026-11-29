@@ -1,0 +1,26 @@
+[package]
+name = "tinker_action"
+description = "The GitHub Actions frontend for the shared tinker command registry."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.tinker]
+layer = "frontend"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+similar.workspace = true
+tinker_core = { path = "../tinker_core" }
+
+[dev-dependencies]
+clap.workspace = true
+schemars.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

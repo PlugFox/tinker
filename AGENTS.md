@@ -14,11 +14,12 @@ These docs and this file are the agents' memory, kept for the agents' own use: u
 whenever something they say stops being true, without asking. `CLAUDE.md` only imports this
 file; edit this one.
 
-**Status: foundation.** The typed command and registry exist, and the CLI exposes
-`tinker check`, `tinker commands`, `tinker doctor`, `tinker flutter generate svg2canvas`
-and `tinker svg check`. The same registry powers `tinker mcp` over stdio.
-`tinker_lint` adds configurable pattern checks and rule listings for Dart, Rust,
-TypeScript, Python and YAML.
+**Status: lint.** The CLI, MCP server and GitHub Action share the command registry.
+`tinker check` aggregates native and imported diagnostics, supports baselines and
+changed files, and can preview or apply rule fixes. `tinker_lint` runs configurable
+pattern rules for Dart, Rust, TypeScript, Python and YAML. The SVG commands check
+SVG assets and generate Flutter CustomPainters. See [docs/releases.md](docs/releases.md)
+for the release workflow and archive contract.
 `tinker_testkit` supports command fixtures, contract checks and slow tests. The design lives in
 docs/ and upcoming work in GitHub issues.
 

@@ -84,12 +84,12 @@ impl Report {
         })
     }
 
-    /// GitHub workflow commands, with a plain-text count of annotations above the step cap.
+    /// Render GitHub workflow commands and return the number omitted at the step cap.
     ///
     /// # Errors
     ///
     /// Returns an I/O error if the writer fails.
-    pub fn render_github(&self, ctx: &Ctx, out: &mut dyn Write) -> io::Result<()> {
+    pub fn render_github(&self, ctx: &Ctx, out: &mut dyn Write) -> io::Result<usize> {
         let mut counts = [0; 3];
         let mut dropped = 0;
         for diagnostic in self.ordered() {
@@ -125,7 +125,7 @@ impl Report {
                 "tinker: {dropped} annotations omitted at GitHub's per-step limit of {GITHUB_LIMIT} per severity"
             )?;
         }
-        Ok(())
+        Ok(dropped)
     }
 }
 

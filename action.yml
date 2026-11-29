@@ -1,0 +1,100 @@
+name: tinker
+description: Run a prebuilt tinker command and report its results
+inputs:
+  version:
+    description: tinker release tag, such as v0.2.0
+    required: true
+  command:
+    description: Space-separated path of the registered tinker command
+    default: check
+  args:
+    description: JSON array of command arguments
+    default: '[]'
+  overflow:
+    description: Report excess diagnostics in the summary or upload SARIF
+    default: summary
+  suggestions:
+    description: Post inline text suggestions on a same-repository pull request
+    default: 'false'
+  binary-fixes:
+    description: Upload proposed binary files as a workflow artifact
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install tinker
+      id: install
+      shell: pwsh
+      env:
+        TINKER_VERSION: ${{ inputs.version }}
+      run: '& "$env:GITHUB_ACTION_PATH/action/bootstrap.ps1"'
+    - name: Cache tinker results
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ github.workspace }}/.tinker/cache
+        key: tinker-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ github.sha }}
+        restore-keys: tinker-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-
+    - name: Run tinker in preview mode
+      id: tinker
+      shell: pwsh
+      env:
+        TINKER_ACTION_BINARY: ${{ steps.install.outputs.binary }}
+        TINKER_ACTION_DIRECTORY: ${{ steps.install.outputs.directory }}
+        TINKER_ACTION_COMMAND: ${{ inputs.command }}
+        TINKER_ACTION_ARGS: ${{ inputs.args }}
+        TINKER_ACTION_OVERFLOW: ${{ inputs.overflow }}
+        TINKER_ACTION_SUGGESTIONS: ${{ inputs.suggestions }}
+        TINKER_ACTION_BINARY_FIXES: ${{ inputs.binary-fixes }}
+        GH_TOKEN: ''
+        GITHUB_TOKEN: ''
+      run: |
+        $token = [Guid]::NewGuid().ToString('N')
+        Write-Host "::stop-commands::$token"
+        try {
+          & $env:TINKER_ACTION_BINARY action --root $env:GITHUB_WORKSPACE
+          $exit = $LASTEXITCODE
+        } finally {
+          Write-Host "::${token}::"
+        }
+        exit $exit
+    - name: Annotate findings
+      if: steps.tinker.outputs.annotations != ''
+      shell: pwsh
+      env:
+        TINKER_ANNOTATIONS: ${{ steps.tinker.outputs.annotations }}
+      run: Get-Content -LiteralPath $env:TINKER_ANNOTATIONS | ForEach-Object { Write-Host $_ }
+    - name: Upload overflow SARIF
+      if: steps.tinker.outputs.sarif != ''
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      with:
+        sarif_file: ${{ steps.tinker.outputs.sarif }}
+    - name: Upload proposed binary fixes
+      if: steps.tinker.outputs.binary-fixes != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: tinker-binary-fixes-${{ github.run_attempt }}-${{ steps.install.outputs.artifact-id }}
+        path: ${{ steps.tinker.outputs.binary-fixes }}
+        include-hidden-files: true
+        if-no-files-found: error
+    - name: Post pull request suggestions
+      if: steps.tinker.outputs.review != ''
+      shell: pwsh
+      env:
+        TINKER_ACTION_BINARY: ${{ steps.install.outputs.binary }}
+        TINKER_ACTION_DIRECTORY: ${{ steps.install.outputs.directory }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        & $env:TINKER_ACTION_BINARY action --root $env:GITHUB_WORKSPACE --publish-review
+        exit $LASTEXITCODE
+    - name: Return tinker status
+      if: always()
+      shell: pwsh
+      env:
+        TINKER_EXIT: ${{ steps.tinker.outputs.exit-code }}
+      run: |
+        if ($env:TINKER_EXIT -notmatch '^[0-4]$') {
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value '## tinker'
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'The command did not finish.'
+          exit 1
+        }
+        exit ([int]$env:TINKER_EXIT)

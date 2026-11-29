@@ -14,37 +14,58 @@ pub(crate) fn registry() -> Registry {
     registry
 }
 
-#[cfg(not(feature = "mcp"))]
+#[cfg(not(any(feature = "action", feature = "mcp")))]
 fn main() -> ExitCode {
     cli::main(registry())
 }
 
-#[cfg(feature = "mcp")]
+#[cfg(any(feature = "action", feature = "mcp"))]
 pub(crate) fn command(registry: &Registry) -> clap::Command {
-    cli::command(registry)
-        .subcommand(clap::Command::new("mcp").about("Serve registered commands over MCP stdio"))
+    let command = cli::command(registry);
+    #[cfg(feature = "mcp")]
+    let command = command
+        .subcommand(clap::Command::new("mcp").about("Serve registered commands over MCP stdio"));
+    #[cfg(feature = "action")]
+    let command = command.subcommand(
+        clap::Command::new("action").hide(true).arg(
+            clap::Arg::new("publish-review")
+                .long("publish-review")
+                .action(clap::ArgAction::SetTrue),
+        ),
+    );
+    command
 }
 
-#[cfg(feature = "mcp")]
+#[cfg(any(feature = "action", feature = "mcp"))]
 fn main() -> ExitCode {
     use std::io::{self, Write as _};
 
     let registry = registry();
     let matches = command(&registry).get_matches();
-    if matches.subcommand_name() == Some("mcp") {
-        let (cache, artifacts) = cli::frontend_storage(&matches);
-        let outcome = cli::frontend_root(&matches)
-            .and_then(|root| registry.context_with_config(root, cli::config_file(&matches)))
-            .and_then(|context| context.with_storage(cache, artifacts))
-            .and_then(|context| tinker_mcp::serve_stdio_with_context(registry, context));
-        match outcome {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => {
-                let _ = writeln!(io::stderr(), "{error}");
-                error.exit().into()
-            }
+    let outcome = match matches.subcommand() {
+        #[cfg(feature = "mcp")]
+        Some(("mcp", _)) => {
+            let (cache, artifacts) = cli::frontend_storage(&matches);
+            cli::frontend_root(&matches)
+                .and_then(|root| registry.context_with_config(root, cli::config_file(&matches)))
+                .and_then(|context| context.with_storage(cache, artifacts))
+                .and_then(|context| tinker_mcp::serve_stdio_with_context(registry, context))
         }
-    } else {
-        cli::main_matches(&registry, &matches)
+        #[cfg(feature = "action")]
+        Some(("action", args)) => cli::frontend_root(&matches).and_then(|root| {
+            if args.get_flag("publish-review") {
+                tinker_action::publish_review(root)
+            } else {
+                tinker_action::run(&registry, root)
+            }
+        }),
+        _ => return cli::main_matches(&registry, &matches),
+    };
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            let _ = writeln!(io::stderr(), "{error}");
+            error.exit().into()
+        }
     }
 }

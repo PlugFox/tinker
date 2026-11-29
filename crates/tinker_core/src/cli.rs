@@ -10,7 +10,9 @@ use clap::error::ErrorKind;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 
-use crate::{Cancellation, Ctx, DynCommand, Error, Execution, Exit, Group, Registry, changes};
+use crate::{
+    Cancellation, Ctx, DynCommand, DynOutput, Error, Execution, Exit, Group, Registry, changes,
+};
 
 const CONFIG: &str = "config";
 const DRY_RUN: &str = "dry-run";
@@ -229,11 +231,60 @@ pub fn frontend_storage(matches: &ArgMatches) -> (Option<&Path>, Option<&Path>) 
 
 fn dispatch(
     registry: &Registry,
-    mut matches: &ArgMatches,
+    matches: &ArgMatches,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
     context: impl FnOnce(&Path, Option<&Path>, bool) -> Result<Ctx, Error>,
 ) -> Result<Exit, Error> {
+    let (command, matches) = selected_command(registry, matches)?;
+    let (cache, artifacts) = frontend_storage(matches);
+    // Mutant (`mutant_cli_dry_run_applies`): apply the changes during a dry run.
+    let dry_run = matches.get_flag(DRY_RUN) && !cfg!(mutant = "mutant_cli_dry_run_applies");
+    let ctx = context(
+        workspace_root(matches),
+        config_file(matches),
+        command.loads_config(),
+    )?
+    .with_storage(cache, artifacts)?
+    .with_preview(dry_run);
+    ctx.execution().check()?;
+    let output = command.run_matches(&ctx, matches)?;
+    ctx.execution().check()?;
+
+    present(&ctx, matches, output.as_ref(), stdout, stderr)
+}
+
+/// Run an ordinary typed command for a frontend that owns the workspace and file policy.
+///
+/// # Errors
+///
+/// Returns an error for invalid arguments, CLI-only global options, or a command failure.
+pub fn preview_args(
+    registry: &Registry,
+    root: &Path,
+    args: &[String],
+) -> Result<(Ctx, Box<dyn DynOutput>), Error> {
+    let matches = command(registry)
+        .try_get_matches_from(std::iter::once("tinker").chain(args.iter().map(String::as_str)))
+        .map_err(|error| Error::Usage(error.to_string()))?;
+    let (command, matches) = selected_command(registry, &matches)?;
+    for option in [ROOT, CONFIG, FORMAT, DRY_RUN, CACHE_DIR, ARTIFACT_DIR] {
+        if matches.value_source(option) == Some(ValueSource::CommandLine) {
+            return Err(Error::Usage(format!("--{option} is set by the frontend")));
+        }
+    }
+    let ctx = registry
+        .cli_context(root, None, command.loads_config())?
+        .with_preview(true);
+    let output = command.run_matches(&ctx, matches)?;
+    ctx.execution().check()?;
+    Ok((ctx, output))
+}
+
+fn selected_command<'registry, 'matches>(
+    registry: &'registry Registry,
+    mut matches: &'matches ArgMatches,
+) -> Result<(&'registry dyn DynCommand, &'matches ArgMatches), Error> {
     let mut path = Vec::new();
     while let Some((name, child)) = matches.subcommand() {
         path.push(name);
@@ -251,20 +302,16 @@ fn dispatch(
         registry.get(&path)
     }
     .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
-    let (cache, artifacts) = frontend_storage(matches);
-    // Mutant (`mutant_cli_dry_run_applies`): apply the changes during a dry run.
-    let dry_run = matches.get_flag(DRY_RUN) && !cfg!(mutant = "mutant_cli_dry_run_applies");
-    let ctx = context(
-        workspace_root(matches),
-        config_file(matches),
-        command.loads_config(),
-    )?
-    .with_storage(cache, artifacts)?
-    .with_preview(dry_run);
-    ctx.execution().check()?;
-    let output = command.run_matches(&ctx, matches)?;
-    ctx.execution().check()?;
+    Ok((command, matches))
+}
 
+fn present(
+    ctx: &Ctx,
+    matches: &ArgMatches,
+    output: &dyn DynOutput,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> Result<Exit, Error> {
     let format = matches.get_one::<String>(FORMAT).map(String::as_str);
     let report = if matches!(format, Some("sarif" | "github")) {
         Some(output.report().ok_or_else(|| {
@@ -278,22 +325,22 @@ fn dispatch(
     };
     let text = matches!(format, None | Some("text"));
     let applied = match output.changes() {
-        Some(changes) if dry_run || output.force_preview() => {
+        Some(changes) if ctx.previews_changes() || output.force_preview() => {
             if text {
-                changes.render_diff(&ctx, stdout)?;
+                changes.render_diff(ctx, stdout)?;
             } else {
-                changes.render_diff(&ctx, stderr)?;
+                changes.render_diff(ctx, stderr)?;
             }
             None
         }
-        Some(changes) => Some(changes::apply(changes, &ctx)?),
+        Some(changes) => Some(changes::apply(changes, ctx)?),
         None => None,
     };
     match (format, report) {
-        (Some("sarif"), Some(report)) => write_json(stdout, &report.sarif(&ctx))?,
+        (Some("sarif"), Some(report)) => write_json(stdout, &report.sarif(ctx))?,
         (Some("json"), _) => write_json(stdout, &output.json()?)?,
         (Some("github"), Some(report)) => {
-            report.render_github(&ctx, stdout).map_err(output_error)?;
+            report.render_github(ctx, stdout).map_err(output_error)?;
         }
         _ => output.render(stdout).map_err(output_error)?,
     }
