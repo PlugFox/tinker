@@ -125,8 +125,9 @@ mod tests {
         builtin::register(&mut registry);
         let mut stdout = Vec::new();
         let mut stderr = Vec::new();
-        let context =
-            |root: &Path| registry.context_with_program_path(root, Some(temporary.path().into()));
+        let context = |root: &Path, _: Option<&Path>, _| {
+            registry.context_with_program_path(root, Some(temporary.path().into()))
+        };
         let exit = cli::run_with_context(
             &registry,
             ["tinker", "doctor", "--format", "json"],

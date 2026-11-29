@@ -22,6 +22,19 @@ use server::Server;
 ///
 /// Returns an error if tool registration, stdio setup or serving the MCP connection fails.
 pub fn serve_stdio(registry: Registry, root: &Path) -> Result<(), Error> {
+    serve_stdio_with_config(registry, root, None)
+}
+
+/// Serve the registry using the explicit project configuration file when provided.
+///
+/// # Errors
+///
+/// Returns an error if the configuration is invalid or serving the connection fails.
+pub fn serve_stdio_with_config(
+    registry: Registry,
+    root: &Path,
+    config: Option<&Path>,
+) -> Result<(), Error> {
     let stderr = std::io::stderr();
     // Mutant (`mutant_mcp_stdout_not_redirected`): leave ordinary stdout on the transport pipe.
     let stdout = if cfg!(mutant = "mutant_mcp_stdout_not_redirected") {
@@ -34,7 +47,7 @@ pub fn serve_stdio(registry: Registry, root: &Path) -> Result<(), Error> {
         .as_file()
         .map_err(|error| Error::Failed(format!("could not open the MCP output stream: {error}")))?;
     drop(stdout);
-    let server = Server::new(registry, root)?;
+    let server = Server::new(registry, root, config)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()

@@ -48,6 +48,8 @@ unused_dependencies = "deny"
 clap = { version = "4.6", features = ["derive"] }
 schemars = "1"
 serde = { version = "1", features = ["derive"] }
+serde_ignored = "0.1"
+serde_path_to_error = "0.1"
 # Keep JSON key order the same in isolated and workspace builds.
 serde_json = { version = "1", features = ["preserve_order"] }
 

@@ -103,6 +103,22 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
 - the **thread pools** (below);
 - the **lookup of external programs** (below).
 
+## Project configuration
+
+The registry reads `tinker.toml` once when it builds a workspace context. An explicit
+`--config` selects another file. Relative names resolve from the workspace root.
+Declared sections are deserialized into their Rust types. Unknown keys and wrong
+types fail with the file and dotted key.
+
+A command can declare a section at its path and choose which settings supply input
+defaults. Explicit CLI and MCP inputs override file settings. Absent settings use
+the command's ordinary input defaults. Domains can also register a typed shared
+section, such as `[lint]`, alongside sections at command paths. The context gives
+commands access to the loaded sections, including defaults for missing sections.
+
+`tinker config-schema` prints the registry's JSON Schema for editor integration.
+It works before the workspace configuration is valid.
+
 ## Diagnostics
 
 The [diagnostic report](../crates/tinker_core/src/report.rs) represents file locations,

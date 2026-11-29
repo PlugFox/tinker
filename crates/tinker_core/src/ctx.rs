@@ -7,7 +7,8 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use crate::check::DynCheck;
-use crate::{Error, Found, Meta, Program, program};
+use crate::config::{ConfigTree, ProjectConfig, SectionPath};
+use crate::{ConfigSection, Error, Found, Meta, Program, program};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
@@ -15,13 +16,15 @@ pub enum Access {
     Write,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Ctx {
     root: PathBuf,
     commands: Vec<Meta>,
     checkers: Vec<Arc<dyn DynCheck>>,
     programs: Vec<&'static Program>,
     program_path: Option<OsString>,
+    config_declarations: Arc<ConfigTree>,
+    config: Arc<ProjectConfig>,
 }
 
 impl Ctx {
@@ -55,7 +58,58 @@ impl Ctx {
             checkers,
             programs,
             program_path,
+            config_declarations: Arc::default(),
+            config: Arc::default(),
         })
+    }
+
+    pub(crate) fn load_config(
+        &mut self,
+        declarations: Arc<ConfigTree>,
+        config: Option<&Path>,
+        load: bool,
+    ) -> Result<(), Error> {
+        let file = config.unwrap_or_else(|| Path::new("tinker.toml"));
+        let label = self.root.join(file);
+        let implicit_missing = || {
+            config.is_none()
+                && fs::symlink_metadata(&label)
+                    .is_err_and(|error| error.kind() == ErrorKind::NotFound)
+        };
+        let loaded = if load && !implicit_missing() {
+            let resolved = self
+                .resolve(file, Access::Read)
+                .map_err(|error| Error::Usage(format!("{}: {error}", label.display())))?;
+            declarations.load(&resolved, &label)?
+        } else {
+            declarations.defaults()
+        };
+        self.config = Arc::new(loaded);
+        self.config_declarations = declarations;
+        Ok(())
+    }
+
+    /// A shared configuration section. A registered section has a value even if it was omitted.
+    #[must_use]
+    pub fn config<S: ConfigSection>(&self) -> Option<&S> {
+        self.config.get(S::PATH)
+    }
+
+    /// A command's configuration section at its command path.
+    #[must_use]
+    pub fn command_config<S: 'static>(&self, path: &[&str]) -> Option<&S> {
+        self.config.get(path)
+    }
+
+    pub(crate) fn config_schema(&self) -> serde_json::Value {
+        self.config_declarations.schema()
+    }
+
+    pub(crate) fn input_defaults(
+        &self,
+        path: SectionPath,
+    ) -> Option<&serde_json::Map<String, serde_json::Value>> {
+        self.config.input_defaults(path)
     }
 
     #[must_use]

@@ -19,6 +19,7 @@ How a project may be used:
 | clap | MIT OR Apache-2.0 | depend | the CLI, derived from each command's input |
 | serde, serde_json | MIT OR Apache-2.0 | depend | command input and output as JSON |
 | schemars | MIT | depend | command input and output schemas |
+| serde_ignored, serde_path_to_error | MIT OR Apache-2.0 | depend | project configuration key errors |
 | rayon | MIT OR Apache-2.0 | depend | the CPU pool |
 | tokio | MIT | depend | I/O: VM Service, adb, MCP, processes |
 | ignore | Unlicense OR MIT | depend | the parallel, gitignore-aware walk |
@@ -45,7 +46,7 @@ How a project may be used:
 | cargo-hack | Apache-2.0 OR MIT | run | every feature of the binary built alone, in the gate |
 | PlugFox/bosun, `xtask/` | MIT OR Apache-2.0 | port | the mutant runner and its registry (D-022); the shape of the dependency rules and of the fixture lint |
 | cargo_metadata | MIT | depend | the resolved graph `cargo xtask check-deps` reads |
-| toml_edit | MIT OR Apache-2.0 | depend | the mutant registry, the coverage floors, the manifests' lints |
+| toml_edit | MIT OR Apache-2.0 | depend | project configuration, mutant registry, coverage floors and manifest lints |
 | regex | MIT OR Apache-2.0 | depend | the fixture lint's patterns |
 | serde_json | MIT OR Apache-2.0 | depend | the JSON of cargo-llvm-cov |
 | tempfile | MIT OR Apache-2.0 | depend (dev) | the xtask's tests |

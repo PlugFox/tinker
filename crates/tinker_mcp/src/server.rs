@@ -34,8 +34,12 @@ struct RegisteredTool {
 const TOOLSET: &str = "io.github.plugfox.tinker/toolset";
 
 impl Server {
-    pub(crate) fn new(registry: Registry, root: &Path) -> Result<Self, Error> {
-        let context = Arc::new(registry.context(root)?);
+    pub(crate) fn new(
+        registry: Registry,
+        root: &Path,
+        config: Option<&Path>,
+    ) -> Result<Self, Error> {
+        let context = Arc::new(registry.context_with_config(root, config)?);
         let tools = registry
             .iter()
             .map(|command| {

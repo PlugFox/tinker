@@ -1,0 +1,37 @@
+# #57: typed configuration and frontend override order.
+
+[[mutant]]
+name = "mutant_config_sections_ignored"
+breaks = "registered sections always return defaults"
+package = "tinker_core"
+test = "config::tests::typed_sections_are_loaded_once_with_shared_and_command_defaults"
+
+[[mutant]]
+name = "mutant_config_unknown_key_accepted"
+breaks = "unknown keys in typed sections are ignored"
+package = "tinker_core"
+test = "config::tests::an_unknown_field_names_the_file_and_dotted_key"
+
+[[mutant]]
+name = "mutant_config_type_unchecked"
+breaks = "a wrong type in the project file returns defaults"
+package = "tinker_core"
+test = "config::tests::a_wrong_type_names_the_file_and_dotted_key"
+
+[[mutant]]
+name = "mutant_config_overrides_cli"
+breaks = "file defaults replace explicit CLI input"
+package = "tinker_core"
+test = "config::tests::explicit_cli_values_win_over_the_selected_file"
+
+[[mutant]]
+name = "mutant_config_overrides_json"
+breaks = "file defaults replace explicit JSON input"
+package = "tinker_core"
+test = "config::tests::explicit_json_values_win_over_file_defaults"
+
+[[mutant]]
+name = "mutant_config_schema_empty"
+breaks = "the editor schema omits the registered sections"
+package = "tinker_core"
+test = "config::tests::the_schema_describes_nested_commands_and_shared_sections_without_reading_the_file"

@@ -24,6 +24,8 @@ tinker commands --format json     # the registry
   step, with an explicit count of omitted annotations).
 - `--dry-run` previews proposed file changes. With `--format json`, the command result goes
   to stdout and the diff or written paths go to stderr.
+- `--config <FILE>` selects project settings for the CLI or a launched MCP server.
+  `tinker config-schema` prints a schema for the optional workspace `tinker.toml`.
 - **Exit codes** a script can branch on: success, findings, usage error, a missing
   external program.
 - `--fix` applies safe fixes, `--diff` prints them instead, an unsafe fix is applied only

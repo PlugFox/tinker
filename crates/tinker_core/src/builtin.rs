@@ -14,7 +14,48 @@ use crate::{
 pub fn register(registry: &mut Registry) {
     registry.add(CheckAll);
     registry.add(Commands);
+    registry.add(ConfigSchema);
     registry.add(Doctor);
+}
+
+struct ConfigSchema;
+
+#[derive(Args, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
+struct SchemaInput {}
+
+#[derive(JsonSchema, Serialize)]
+#[serde(transparent)]
+struct SchemaOutput(serde_json::Value);
+
+impl Command for ConfigSchema {
+    type Input = SchemaInput;
+    type Output = SchemaOutput;
+
+    const META: Meta = Meta {
+        path: &["config-schema"],
+        summary: "Print the project configuration JSON Schema",
+        toolset: None,
+        effect: Effect::ReadOnly,
+        idempotent: true,
+        programs: &[],
+        version: 1,
+        examples: &["config-schema"],
+    };
+
+    fn loads_config() -> bool {
+        false
+    }
+
+    fn run(&self, ctx: &Ctx, _input: SchemaInput) -> Result<SchemaOutput, Error> {
+        Ok(SchemaOutput(ctx.config_schema()))
+    }
+}
+
+impl Render for SchemaOutput {
+    fn render(&self, out: &mut dyn Write) -> std::io::Result<()> {
+        serde_json::to_writer_pretty(&mut *out, &self.0)?;
+        writeln!(out)
+    }
 }
 
 struct Commands;
@@ -118,6 +159,8 @@ mod tests {
                  "toolset": "check", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["commands"], "name": "commands", "summary": "List registered commands",
                  "toolset": "commands", "effect": "ReadOnly", "idempotent": true, "programs": []},
+                {"path": ["config-schema"], "name": "config-schema", "summary": "Print the project configuration JSON Schema",
+                 "toolset": "config-schema", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["doctor"], "name": "doctor", "summary": "Report optional external programs",
                  "toolset": "doctor", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["flutter", "generate", "a"], "name": "flutter_generate_a", "summary": "Generate A",
@@ -140,6 +183,7 @@ mod tests {
             concat!(
                 "check  Run registered checks\n",
                 "commands  List registered commands\n",
+                "config-schema  Print the project configuration JSON Schema\n",
                 "doctor  Report optional external programs\n",
                 "flutter generate a  Generate A\n",
                 "flutter generate b  Generate B\n",

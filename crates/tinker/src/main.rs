@@ -30,8 +30,9 @@ fn main() -> ExitCode {
     let registry = registry();
     let matches = command(&registry).get_matches();
     if matches.subcommand_name() == Some("mcp") {
-        match cli::frontend_root(&matches).and_then(|root| tinker_mcp::serve_stdio(registry, root))
-        {
+        match cli::frontend_root(&matches).and_then(|root| {
+            tinker_mcp::serve_stdio_with_config(registry, root, cli::config_file(&matches))
+        }) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 let _ = writeln!(io::stderr(), "{error}");

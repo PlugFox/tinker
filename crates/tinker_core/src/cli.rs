@@ -12,6 +12,7 @@ use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 
 use crate::{Ctx, DynCommand, Error, Exit, Group, Registry, changes};
 
+const CONFIG: &str = "config";
 const DRY_RUN: &str = "dry-run";
 const FORMAT: &str = "format";
 const ROOT: &str = "root";
@@ -27,6 +28,14 @@ pub fn command(registry: &Registry) -> Command {
     let mut root = group("tinker", "A Swiss-army knife for code, assets and agents.")
         .version(env!("CARGO_PKG_VERSION"))
         .arg(format.clone())
+        .arg(
+            Arg::new(CONFIG)
+                .long(CONFIG)
+                .global(true)
+                .value_name("FILE")
+                .value_parser(value_parser!(PathBuf))
+                .help("Project configuration file (defaults to tinker.toml in the workspace)"),
+        )
         .arg(
             Arg::new(DRY_RUN)
                 .long(DRY_RUN)
@@ -98,8 +107,8 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> Exit {
-    run_with_context(registry, args, stdout, stderr, |root| {
-        registry.context(root)
+    run_with_context(registry, args, stdout, stderr, |root, config, load| {
+        registry.cli_context(root, config, load)
     })
 }
 
@@ -108,7 +117,7 @@ pub(crate) fn run_with_context(
     args: impl IntoIterator<Item = impl Into<OsString> + Clone>,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
-    context: impl FnOnce(&Path) -> Result<Ctx, Error>,
+    context: impl FnOnce(&Path, Option<&Path>, bool) -> Result<Ctx, Error>,
 ) -> Exit {
     let matches = match command(registry).try_get_matches_from(args) {
         Ok(matches) => matches,
@@ -138,8 +147,8 @@ pub fn run_matches(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> Exit {
-    run_matches_with_context(registry, matches, stdout, stderr, |root| {
-        registry.context(root)
+    run_matches_with_context(registry, matches, stdout, stderr, |root, config, load| {
+        registry.cli_context(root, config, load)
     })
 }
 
@@ -148,7 +157,7 @@ fn run_matches_with_context(
     matches: &ArgMatches,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
-    context: impl FnOnce(&Path) -> Result<Ctx, Error>,
+    context: impl FnOnce(&Path, Option<&Path>, bool) -> Result<Ctx, Error>,
 ) -> Exit {
     match dispatch(registry, matches, stdout, stderr, context) {
         Ok(exit) => exit,
@@ -182,19 +191,24 @@ fn workspace_root(matches: &ArgMatches) -> &Path {
         .map_or(Path::new("."), PathBuf::as_path)
 }
 
+/// The explicit project configuration file shared by the CLI and separately launched frontends.
+#[must_use]
+pub fn config_file(matches: &ArgMatches) -> Option<&Path> {
+    matches.get_one::<PathBuf>(CONFIG).map(PathBuf::as_path)
+}
+
 fn dispatch(
     registry: &Registry,
     mut matches: &ArgMatches,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
-    context: impl FnOnce(&Path) -> Result<Ctx, Error>,
+    context: impl FnOnce(&Path, Option<&Path>, bool) -> Result<Ctx, Error>,
 ) -> Result<Exit, Error> {
     let mut path = Vec::new();
     while let Some((name, child)) = matches.subcommand() {
         path.push(name);
         matches = child;
     }
-    let ctx = context(workspace_root(matches))?;
 
     // Mutant (`mutant_cli_first_leaf_runs`): dispatch to the first command in the matched group.
     let command = if cfg!(mutant = "mutant_cli_first_leaf_runs") {
@@ -207,6 +221,11 @@ fn dispatch(
         registry.get(&path)
     }
     .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
+    let ctx = context(
+        workspace_root(matches),
+        config_file(matches),
+        command.loads_config(),
+    )?;
     let output = command.run_matches(&ctx, matches)?;
 
     let format = matches.get_one::<String>(FORMAT).map(String::as_str);

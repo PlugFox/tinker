@@ -8,8 +8,8 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tinker_core::{
-    Access, Change, Changes, Command, Ctx, Diagnostic, Effect, Error, Location, Meta, Render,
-    Report, Severity,
+    Access, Change, Changes, Command, CommandConfig, Ctx, Diagnostic, Effect, Error, Location,
+    Meta, Render, Report, Severity,
 };
 
 use crate::emit;
@@ -37,6 +37,24 @@ const fn default_precision() -> u8 {
     2
 }
 
+#[derive(Deserialize, JsonSchema)]
+#[serde(default)]
+struct Settings {
+    /// Override the generated Dart class name.
+    class: Option<String>,
+    /// Decimal places for coordinates.
+    precision: u8,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            class: None,
+            precision: default_precision(),
+        }
+    }
+}
+
 #[derive(Debug, JsonSchema, Serialize)]
 pub(crate) struct Svg2CanvasOutput {
     file: String,
@@ -61,6 +79,10 @@ impl Command for Svg2Canvas {
         version: 1,
         examples: &["flutter generate svg2canvas icon.svg -o lib/icon_painter.dart"],
     };
+
+    fn config() -> Option<CommandConfig> {
+        Some(CommandConfig::new::<Settings>(&["class", "precision"]))
+    }
 
     fn run(&self, ctx: &Ctx, input: Input) -> Result<Svg2CanvasOutput, Error> {
         let source = ctx.resolve(&input.svg, Access::Read)?;

@@ -8,7 +8,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::check::DynCheck;
-use crate::{Check, Command, Ctx, DynCommand, Error, Group, Program, path};
+use crate::config::{ConfigTree, Definition};
+use crate::{
+    Check, Command, CommandConfig, ConfigSection, Ctx, DynCommand, Error, Group, Program, path,
+};
 
 struct Entry {
     command: Registered,
@@ -33,6 +36,7 @@ pub struct Registry {
     groups: &'static [Group],
     entries: Vec<Entry>,
     programs: BTreeMap<&'static str, &'static Program>,
+    config: Arc<ConfigTree>,
 }
 
 impl Registry {
@@ -42,6 +46,7 @@ impl Registry {
             groups,
             entries: Vec::new(),
             programs: BTreeMap::new(),
+            config: Arc::default(),
         }
     }
 
@@ -118,7 +123,31 @@ impl Registry {
                 group.join(" "),
             );
         }
+        if let Some(config) = C::config() {
+            Arc::make_mut(&mut self.config).add(path, config);
+        }
         self.entries.insert(index, Entry { command, type_name });
+    }
+
+    /// Declare a shared project configuration section.
+    ///
+    /// # Panics
+    ///
+    /// Panics for an invalid section path or a conflicting declaration.
+    pub fn add_config<S: ConfigSection>(&mut self) {
+        Arc::make_mut(&mut self.config).add(
+            S::PATH,
+            CommandConfig {
+                definition: Definition::of::<S>(),
+                input_fields: &[],
+            },
+        );
+    }
+
+    /// JSON Schema for the project configuration of every registered command and shared section.
+    #[must_use]
+    pub fn config_schema(&self) -> serde_json::Value {
+        self.config.schema()
     }
 
     /// Declare an external program before registering commands that name it.
@@ -139,15 +168,48 @@ impl Registry {
     ///
     /// # Errors
     ///
-    /// Returns an error if the workspace root cannot be made absolute.
+    /// Returns an error if the root cannot be made absolute or its configuration is invalid.
     pub fn context(&self, root: impl AsRef<Path>) -> Result<Ctx, Error> {
-        self.context_with_program_path(root, std::env::var_os("PATH"))
+        self.context_with_config(root, None)
     }
 
+    /// Build a context using the named configuration file, or the root's optional `tinker.toml`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid root, unreadable explicit file or invalid configuration.
+    pub fn context_with_config(
+        &self,
+        root: impl AsRef<Path>,
+        config: Option<&Path>,
+    ) -> Result<Ctx, Error> {
+        self.configured_context(root, std::env::var_os("PATH"), config, true)
+    }
+
+    pub(crate) fn cli_context(
+        &self,
+        root: &Path,
+        config: Option<&Path>,
+        load: bool,
+    ) -> Result<Ctx, Error> {
+        self.configured_context(root, std::env::var_os("PATH"), config, load)
+    }
+
+    #[cfg(test)]
     pub(crate) fn context_with_program_path(
         &self,
         root: impl AsRef<Path>,
         program_path: Option<OsString>,
+    ) -> Result<Ctx, Error> {
+        self.configured_context(root, program_path, None, true)
+    }
+
+    fn configured_context(
+        &self,
+        root: impl AsRef<Path>,
+        program_path: Option<OsString>,
+        config: Option<&Path>,
+        load: bool,
     ) -> Result<Ctx, Error> {
         let checkers = self
             .entries
@@ -157,13 +219,15 @@ impl Registry {
                 Registered::Checker(checker) => Some(Arc::clone(checker)),
             })
             .collect();
-        Ctx::with_registry(
+        let mut ctx = Ctx::with_registry(
             root,
             self.iter().map(DynCommand::meta).collect(),
             checkers,
             self.programs.values().copied().collect(),
             program_path,
-        )
+        )?;
+        ctx.load_config(Arc::clone(&self.config), config, load)?;
+        Ok(ctx)
     }
 
     #[must_use]

@@ -9,7 +9,7 @@ use schemars::{JsonSchema, schema_for};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
-use crate::{Changes, Ctx, Error, Report, Status};
+use crate::{Changes, CommandConfig, Ctx, Error, Report, Status};
 
 pub trait Command: Send + Sync + 'static {
     type Input: clap::Args
@@ -22,6 +22,18 @@ pub trait Command: Send + Sync + 'static {
     type Output: Serialize + JsonSchema + Render + Send;
 
     const META: Meta;
+
+    /// Declare the section at this command's path and its configurable input fields.
+    #[must_use]
+    fn config() -> Option<CommandConfig> {
+        None
+    }
+
+    /// Whether CLI dispatch should load the project file before executing the command.
+    #[must_use]
+    fn loads_config() -> bool {
+        true
+    }
 
     /// Execute the command with typed input.
     ///
@@ -85,6 +97,9 @@ pub trait Render {
 pub trait DynCommand: Send + Sync {
     fn meta(&self) -> Meta;
     fn augment(&self, command: clap::Command) -> clap::Command;
+    fn loads_config(&self) -> bool {
+        true
+    }
 
     /// Run using arguments parsed by the command's augmented clap parser.
     ///
@@ -124,23 +139,54 @@ impl<C: Command> DynCommand for C {
         <C::Input as clap::Args>::augment_args(command)
     }
 
+    fn loads_config(&self) -> bool {
+        C::loads_config()
+    }
+
     fn run_matches(
         &self,
         ctx: &Ctx,
         matches: &clap::ArgMatches,
     ) -> Result<Box<dyn DynOutput>, Error> {
-        let input =
+        let mut input =
             C::Input::from_arg_matches(matches).map_err(|error| Error::Usage(error.to_string()))?;
+        if let Some(defaults) = ctx.input_defaults(C::META.path) {
+            let mut values =
+                serde_json::to_value(&input).map_err(|error| Error::Usage(error.to_string()))?;
+            let fields = values.as_object_mut().ok_or_else(|| {
+                Error::Failed("a configurable command input must serialize as an object".into())
+            })?;
+            for (key, value) in defaults {
+                // Mutant (`mutant_config_overrides_cli`): the file also replaces explicit CLI inputs.
+                if cfg!(mutant = "mutant_config_overrides_cli")
+                    || matches.value_source(key) != Some(ValueSource::CommandLine)
+                {
+                    fields.insert(key.clone(), value.clone());
+                }
+            }
+            input =
+                serde_json::from_value(values).map_err(|error| Error::Usage(error.to_string()))?;
+        }
         self.run(ctx, input).map(erase)
     }
 
     fn run_json(&self, ctx: &Ctx, input: Value) -> Result<Box<dyn DynOutput>, Error> {
         // Mutant (`mutant_core_json_value_ignored`): deserialize defaults in place of the supplied input.
-        let input = if cfg!(mutant = "mutant_core_json_value_ignored") {
+        let mut input = if cfg!(mutant = "mutant_core_json_value_ignored") {
             serde_json::json!({})
         } else {
             input
         };
+        if let Some(defaults) = ctx.input_defaults(C::META.path)
+            && let Some(fields) = input.as_object_mut()
+        {
+            for (key, value) in defaults {
+                // Mutant (`mutant_config_overrides_json`): the file also replaces explicit JSON inputs.
+                if cfg!(mutant = "mutant_config_overrides_json") || !fields.contains_key(key) {
+                    fields.insert(key.clone(), value.clone());
+                }
+            }
+        }
         let input =
             serde_json::from_value(input).map_err(|error| Error::Usage(error.to_string()))?;
         self.run(ctx, input).map(erase)
