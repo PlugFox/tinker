@@ -331,9 +331,9 @@ fn core_root(bytes: &[u8], json: &Value) -> Result<gltf::json::Root, String> {
                             || !target["extensions"][EXTENSION]["pointer"]
                                 .as_str()
                                 .is_some_and(|pointer| pointer.starts_with('/'))
-                            || !channel["sampler"]
+                            || channel["sampler"]
                                 .as_u64()
-                                .is_some_and(|index| index < samplers as u64))
+                                .is_none_or(|index| index >= samplers as u64))
                     {
                         return Err(format!(
                             "animations[{animation_index}].channels[{channel_index}]: invalid {EXTENSION} target or sampler"

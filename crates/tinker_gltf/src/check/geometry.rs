@@ -49,7 +49,14 @@ pub(super) fn check(
                 primitive.mode(),
                 Mode::Triangles | Mode::TriangleStrip | Mode::TriangleFan
             ) {
-                match degenerate_triangles(ctx, model, &primitive) {
+                let position_bytes = primitive.get(&Semantic::Positions).map_or(0, |accessor| {
+                    (accessor.count() as u64).saturating_mul(size_of::<[f32; 3]>() as u64)
+                });
+                let index_bytes = primitive.indices().map_or(0, |accessor| {
+                    (accessor.count() as u64).saturating_mul(size_of::<u32>() as u64)
+                });
+                let estimate = position_bytes.saturating_add(index_bytes);
+                match ctx.cpu(estimate, || degenerate_triangles(ctx, model, &primitive))? {
                     Ok(count) if count > 0 && !cfg!(mutant = "mutant_gltf_degenerate_ignored") => {
                         // Mutant (`mutant_gltf_degenerate_ignored`): never report degenerate faces.
                         findings.pointer(
@@ -86,7 +93,17 @@ pub(super) fn check(
                 }
             }
             if let Some(limit) = joint_limit {
-                check_joints(ctx, model, &primitive, pointer, limit, findings)?;
+                let vertices = primitive
+                    .attributes()
+                    .filter(|(semantic, _)| matches!(semantic, Semantic::Weights(_)))
+                    .map(|(_, accessor)| accessor.count() as u64)
+                    .max()
+                    .unwrap_or_default();
+                let estimate =
+                    vertices.saturating_mul((size_of::<[f32; 4]>() + size_of::<usize>()) as u64);
+                ctx.cpu(estimate, || {
+                    check_joints(ctx, model, &primitive, pointer, limit, findings)
+                })??;
             }
         }
     }
