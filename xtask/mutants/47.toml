@@ -39,3 +39,21 @@ name = "mutant_coverage_ignores_minimum"
 breaks = "Glob thresholds produce findings for insufficient line coverage."
 package = "tinker_coverage"
 test = "tests::thresholds_use_the_selected_glob_and_participate_in_the_aggregate"
+
+[[mutant]]
+name = "mutant_coverage_ignores_dart_directives"
+breaks = "Coverage exclusions used by the Dart runner also apply to omitted source files."
+package = "tinker_coverage"
+test = "tests::omitted_dart_source_uses_the_runner_coverage_directives"
+
+[[mutant]]
+name = "mutant_coverage_misses_dart_body_entries"
+breaks = "Omitted Dart sources count executable body entries and local initializers."
+package = "tinker_coverage"
+test = "tests::omitted_dart_source_matches_observed_runtime_lines"
+
+[[mutant]]
+name = "mutant_coverage_prefers_unrooted_cobertura_paths"
+breaks = "Cobertura source roots disambiguate a workspace file with the same name."
+package = "tinker_coverage"
+test = "tests::cobertura_resolves_source_roots_before_a_workspace_namesake"

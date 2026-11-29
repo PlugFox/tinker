@@ -221,8 +221,8 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   `[coverage].reports` supplies default inputs. Its `mappings`, `exclude` and `dart_roots`
   fields apply to all three commands.
 - When Dart reports omit files under `lib/` in a Dart project or under a supplied
-  `--dart-root`, statements and initializers identified by the Dart grammar count at zero.
-  This static estimate is used for omitted files. Instrumented files retain their reported lines.
+  `--dart-root`, the Dart grammar estimates executable entries, statements and initializers at zero.
+  The estimate respects Dart coverage ignore directives. Instrumented files retain their reported lines.
 
 ## l10n -- localization
 

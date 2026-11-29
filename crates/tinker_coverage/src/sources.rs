@@ -79,10 +79,12 @@ impl SourcePaths {
         roots: &[String],
     ) -> Option<String> {
         let direct = self.normalize(path);
+        // Mutant (`mutant_coverage_prefers_unrooted_cobertura_paths`): take a root-level namesake.
         if absolute(&portable(path))
-            || direct
-                .as_ref()
-                .is_some_and(|path| ctx.root().join(path).is_file())
+            || (cfg!(mutant = "mutant_coverage_prefers_unrooted_cobertura_paths")
+                && direct
+                    .as_ref()
+                    .is_some_and(|path| ctx.root().join(path).is_file()))
         {
             return direct;
         }
@@ -170,37 +172,148 @@ pub(crate) fn missed_dart_lines(ctx: &Ctx, path: &Path) -> Result<Lines, Error> 
     let tree = tinker_syntax::parse_dart(source)
         .map_err(|error| Error::Failed(format!("{}: {error}", path.display())))?;
     let mut coverable = BTreeSet::new();
+    let mut ignored = Vec::new();
+    let mut ignore_start = None;
     let root = tree.root_node();
     let mut cursor = root.walk();
     loop {
-        if let Some(position) = statement_line(cursor.node()) {
-            let number = u32::try_from(position + 1).map_err(|_| {
-                Error::Failed(format!(
-                    "{} exceeds the coverage line range",
-                    path.display()
-                ))
-            })?;
-            coverable.insert(number);
+        let node = cursor.node();
+        if matches!(node.kind(), "comment" | "documentation_comment")
+            && let Some(mark) = ignore_mark(tinker_syntax::node_text(node, source).unwrap_or_default())
+            // Mutant (`mutant_coverage_ignores_dart_directives`): count deliberately ignored lines.
+            && !cfg!(mutant = "mutant_coverage_ignores_dart_directives")
+        {
+            let line = node.start_position().row;
+            match mark {
+                "file" => return Ok(Lines::new()),
+                "line" => ignored.push(line..=line),
+                "start" => ignore_start = Some(line),
+                "end" => {
+                    if let Some(start) = ignore_start.take() {
+                        ignored.push(start..=line);
+                    }
+                }
+                _ => {}
+            }
+        }
+        coverable.extend(statement_line(node));
+        // Mutant (`mutant_coverage_misses_dart_body_entries`): omit entries and local initializers.
+        if !cfg!(mutant = "mutant_coverage_misses_dart_body_entries") {
+            coverable.extend(body_entry(node));
+            coverable.extend(local_initializer(node));
         }
         if cursor.goto_first_child() {
             continue;
         }
         while !cursor.goto_next_sibling() {
             if !cursor.goto_parent() {
-                return Ok(coverable.into_iter().map(|line| (line, 0)).collect());
+                return coverable
+                    .into_iter()
+                    .filter(|line| !ignored.iter().any(|range| range.contains(line)))
+                    .map(|line| {
+                        u32::try_from(line + 1).map(|line| (line, 0)).map_err(|_| {
+                            Error::Failed(format!(
+                                "{} exceeds the coverage line range",
+                                path.display()
+                            ))
+                        })
+                    })
+                    .collect();
             }
         }
     }
 }
 
+fn ignore_mark(comment: &str) -> Option<&str> {
+    let text = comment
+        .strip_prefix("//")?
+        .trim_start_matches('/')
+        .trim_start();
+    let rest = text.strip_prefix("coverage:ignore-")?;
+    ["file", "line", "start", "end"].into_iter().find(|mark| {
+        rest.strip_prefix(mark).is_some_and(|tail| {
+            tail.chars().all(|character| {
+                character.is_ascii_alphanumeric() || character == '_' || character.is_whitespace()
+            })
+        })
+    })
+}
+
+fn start(node: Node<'_>) -> usize {
+    node.start_position().row
+}
+
+fn body_entry(node: Node<'_>) -> Option<usize> {
+    match node.kind() {
+        "function_body"
+            if node
+                .named_child(0)
+                .is_some_and(|child| child.kind() != "native") =>
+        {
+            std::iter::successors(node.prev_named_sibling(), Node::prev_named_sibling)
+                .find(|candidate| !candidate.is_extra())
+                .map(start)
+        }
+        "function_expression_body" => node.parent().map(start),
+        "constructor_signature"
+            if !node
+                .parent()
+                .is_some_and(|parent| has_modifier(parent, "external")) =>
+        {
+            Some(start(node))
+        }
+        _ => None,
+    }
+}
+
+fn local_initializer(node: Node<'_>) -> Option<usize> {
+    if node.kind() == "initialized_variable_declaration" && !has_modifier(node, "const") {
+        return node
+            .child_by_field_name("value")
+            .filter(|value| runtime_value(*value))
+            .map(start);
+    }
+    None
+}
+
+fn has_modifier(node: Node<'_>, modifier: &str) -> bool {
+    let mut cursor = node.walk();
+    node.children(&mut cursor)
+        .take_while(|child| child.kind() != "=")
+        .any(|child| child.kind() == modifier)
+}
+
+fn runtime_value(node: Node<'_>) -> bool {
+    !matches!(
+        node.kind(),
+        "decimal_integer_literal"
+            | "decimal_floating_point_literal"
+            | "hex_integer_literal"
+            | "true"
+            | "false"
+            | "null_literal"
+            | "symbol_literal"
+    )
+}
+
 fn statement_line(node: Node<'_>) -> Option<usize> {
     match node.kind() {
-        "function_body" if node.child(0).is_some_and(|child| child.kind() == "=>") => node
-            .named_child(0)
-            .map(|expression| expression.start_position().row),
-        "initialized_identifier" if node.child(1).is_some_and(|child| child.kind() == "=") => {
-            Some(node.start_position().row)
+        "function_body" | "function_expression_body" if has_modifier(node, "=>") => {
+            node.named_child(0).map(start)
         }
+        "initialized_identifier" | "static_final_declaration" => {
+            let list = node.parent()?;
+            let declaration = list.parent()?;
+            if declaration.kind() == "declaration"
+                && !has_modifier(declaration, "static")
+                && !has_modifier(declaration, "late")
+                || has_modifier(declaration, "const")
+            {
+                return None;
+            }
+            node.child_by_field_name("value").map(start)
+        }
+        "return_statement" => Some(node.named_child(0).map_or_else(|| start(node), start)),
         "assert_statement"
         | "break_statement"
         | "continue_statement"
@@ -210,11 +323,10 @@ fn statement_line(node: Node<'_>) -> Option<usize> {
         | "for_statement"
         | "if_statement"
         | "rethrow_statement"
-        | "return_statement"
         | "switch_statement"
         | "while_statement"
         | "yield_each_statement"
-        | "yield_statement" => Some(node.start_position().row),
+        | "yield_statement" => Some(start(node)),
         _ => None,
     }
 }

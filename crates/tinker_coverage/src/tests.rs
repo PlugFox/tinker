@@ -84,6 +84,30 @@ fn merges_normalized_lcov_cobertura_and_istanbul_line_counts() {
 }
 
 #[test]
+fn cobertura_resolves_source_roots_before_a_workspace_namesake() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "module.py", "def other(): return 1\n");
+    write(root, "pkg/module.py", "def counted(): return 2\n");
+    write(
+        root,
+        "reports/info.xml",
+        r#"<coverage><sources><source>pkg</source></sources>
+<packages><package><classes><class filename="module.py"><lines><line number="1" hits="2"/></lines></class></classes></package></packages></coverage>"#,
+    );
+    let merged = result(
+        root,
+        &["coverage", "merge", "reports/info.xml"],
+        Exit::Success,
+    );
+    assert_eq!(
+        merged["files"]["pkg/module.py"]["lines"],
+        serde_json::json!({"1": 2})
+    );
+    assert!(merged["files"].get("module.py").is_none());
+}
+
+#[test]
 fn maps_runner_prefixes_and_excludes_generated_sources() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
@@ -155,12 +179,80 @@ fn unloaded_dart_files_add_zero_hit_statements_but_no_blank_lines() {
         "SF:lib/seen.dart\nDA:1,1\nend_of_record\n",
     );
     let merged = result(root, &["coverage", "merge", "app.info"], Exit::Success);
-    assert_eq!(merged["summary"]["percent"], 25.0);
+    assert_eq!(merged["summary"]["percent"], 20.0);
     assert_eq!(
         merged["files"]["lib/unseen.dart"]["lines"],
-        serde_json::json!({"2":0,"4":0,"6":0})
+        serde_json::json!({"2":0,"3":0,"4":0,"6":0})
     );
     assert!(merged["files"].get("lib/generated.g.dart").is_none());
+}
+
+#[test]
+fn omitted_dart_source_matches_observed_runtime_lines() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "pubspec.yaml", "name: sample\n");
+    // Both sources have the same shape. The reference LCOV line positions
+    // come from calling each reachable member in a Flutter test.
+    let source = "int get testValue => body(3);\n\
+const base = 5;\n\
+int lazy = body(1);\n\
+int body(int n) {\n\
+  final answer = n + base;\n\
+  final build = (int input) => input + 1;\n\
+  return build(\n\
+    answer,\n\
+  );\n\
+}\n\
+class TestValue {\n\
+  final int x = body(2);\n\
+  TestValue();\n\
+}\n";
+    write(root, "lib/observed.dart", source);
+    write(root, "lib/unseen.dart", source);
+    write(
+        root,
+        "app.info",
+        "SF:lib/observed.dart\nDA:1,2\nDA:3,3\nDA:4,1\nDA:5,1\nDA:6,2\nDA:7,1\nDA:13,1\nend_of_record\n",
+    );
+    let merged = result(root, &["coverage", "merge", "app.info"], Exit::Success);
+    assert_eq!(
+        merged["files"]["lib/unseen.dart"]["lines"],
+        serde_json::json!({"1":0,"3":0,"4":0,"5":0,"6":0,"7":0,"13":0})
+    );
+    assert_eq!(
+        merged["files"]["lib/observed.dart"]["lines"],
+        serde_json::json!({"1":2,"3":3,"4":1,"5":1,"6":2,"7":1,"13":1})
+    );
+}
+
+#[test]
+fn omitted_dart_source_uses_the_runner_coverage_directives() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(root, "pubspec.yaml", "name: sample\n");
+    write(root, "app.info", "");
+    write(
+        root,
+        "lib/ignored.dart",
+        "// coverage:ignore-file\nint neverCovered() => 2;\n",
+    );
+    write(
+        root,
+        "lib/mixed.dart",
+        "int ignoredLine() => 3; // coverage:ignore-line\n\
+int start() => 4; // coverage:ignore-start\n\
+int inside() => 5;\n\
+int end() => 6; // coverage:ignore-end\n\
+String displayComment() => '// coverage:ignore-file';\n\
+int visible() => 7;\n",
+    );
+    let merged = result(root, &["coverage", "merge", "app.info"], Exit::Success);
+    assert!(merged["files"].get("lib/ignored.dart").is_none());
+    assert_eq!(
+        merged["files"]["lib/mixed.dart"]["lines"],
+        serde_json::json!({"5":0,"6":0})
+    );
 }
 
 fn git(root: &Path, args: &[&str]) {
