@@ -120,6 +120,24 @@ end_of_record
 SF:C:\Users\user\checkout\module\lib\item.g.dart
 DA:1,0
 end_of_record
+SF:C:\Users\user\checkout\module\lib\app_localizations.dart
+DA:1,0
+end_of_record
+SF:C:\Users\user\checkout\module\lib\app_localizations_en.dart
+DA:1,0
+end_of_record
+SF:C:\Users\user\checkout\module\lib\app_localizations_zh_Hant_TW.dart
+DA:1,0
+end_of_record
+SF:C:\Users\user\checkout\module\lib\app_localizations_es_419.dart
+DA:1,0
+end_of_record
+SF:C:\Users\user\checkout\module\lib\app_localizations_pt-BR.dart
+DA:1,0
+end_of_record
+SF:C:\Users\user\checkout\module\lib\app_localizations_helpers.dart
+DA:1,1
+end_of_record
 SF:C:\Users\user\checkout\outside.py
 DA:1,2
 end_of_record
@@ -141,7 +159,12 @@ end_of_record
             .get("packages/sample/lib/main.dart")
             .is_some()
     );
-    assert_eq!(merged["summary"]["total"], 1);
+    assert!(
+        merged["files"]
+            .get("packages/sample/lib/app_localizations_helpers.dart")
+            .is_some()
+    );
+    assert_eq!(merged["summary"]["total"], 2);
     assert_eq!(merged["unmapped"].as_array().unwrap().len(), 1);
 }
 

@@ -139,12 +139,48 @@ fn generated(path: &str) -> bool {
     [".g.dart", ".freezed.dart", ".gr.dart", ".gen.dart"]
         .iter()
         .any(|suffix| file.ends_with(suffix))
+        || flutter_localizations(file)
         || file.contains(".generated.")
         || path.starts_with("target/")
         || path.starts_with("build/")
         || path
             .split('/')
             .any(|segment| matches!(segment, ".dart_tool" | "node_modules"))
+}
+
+fn flutter_localizations(file: &str) -> bool {
+    if file == "app_localizations.dart" {
+        return true;
+    }
+    let Some(locale) = file
+        .strip_prefix("app_localizations_")
+        .and_then(|file| file.strip_suffix(".dart"))
+    else {
+        return false;
+    };
+    let mut parts = locale.split(['_', '-']);
+    let Some(language) = parts.next() else {
+        return false;
+    };
+    if !matches!(language.len(), 2 | 3) || !language.bytes().all(|byte| byte.is_ascii_lowercase()) {
+        return false;
+    }
+    let is_script = |tag: &str| {
+        tag.len() == 4
+            && tag.as_bytes()[0].is_ascii_uppercase()
+            && tag.as_bytes()[1..].iter().all(u8::is_ascii_lowercase)
+    };
+    let is_region = |tag: &str| {
+        tag.len() == 2 && tag.bytes().all(|byte| byte.is_ascii_uppercase())
+            || tag.len() == 3 && tag.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    let Some(part) = parts.next() else {
+        return true;
+    };
+    match parts.next() {
+        Some(region) => is_script(part) && is_region(region) && parts.next().is_none(),
+        None => is_script(part) || is_region(part),
+    }
 }
 
 pub(crate) fn glob(pattern: &str) -> Result<GlobMatcher, Error> {

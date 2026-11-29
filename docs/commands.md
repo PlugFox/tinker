@@ -211,7 +211,9 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
 - `coverage merge` reads LCOV, Cobertura and Istanbul statement coverage. Its JSON output
   contains summed line hits and `/summary/percent` for `svg generate badge --from-report`.
   File paths are workspace-relative. Use `--map-prefix FROM=TO` for a different runner's
-  source root. Generated sources and paths matching `--exclude` are left out.
+  source root. Generated sources and paths matching `--exclude` are left out. Default Flutter
+  `app_localizations.dart` and its locale-suffixed siblings are recognized. Use `[coverage].exclude` for custom
+  generator filenames.
 - `coverage diff --changed-from REF` selects added and edited lines relative to the Git
   merge base. Local changes and untracked files are included. Git-detected renames contribute
   any content edits in their new path.
