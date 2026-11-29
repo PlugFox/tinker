@@ -6,9 +6,9 @@ use serde_json::Value;
 use tinker_core::Severity;
 
 use super::{Findings, index, indices, scene, values};
-use crate::model::Model;
+use crate::model::{Model, SceneRoots};
 
-pub(super) fn check(model: &Model, findings: &mut Findings<'_>) {
+pub(super) fn check(model: &Model, active_roots: &SceneRoots<'_>, findings: &mut Findings<'_>) {
     // A proprietary or newly published extension can reference objects beyond the core schema.
     if model
         .document
@@ -21,6 +21,9 @@ pub(super) fn check(model: &Model, findings: &mut Findings<'_>) {
     let mut nodes = BTreeSet::new();
     let mut materials = BTreeSet::new();
     let mut accessors = BTreeSet::new();
+    if active_roots.index.is_none() {
+        nodes.extend(active_roots.nodes.iter().map(gltf::Node::index));
+    }
     for scene in values(&root["scenes"]) {
         nodes.extend(indices(&scene["nodes"]));
     }

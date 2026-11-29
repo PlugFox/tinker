@@ -73,6 +73,109 @@ fn active_scene_and_lod_profiles_count_instances_and_topology() {
 }
 
 #[test]
+fn scene_less_models_use_hierarchy_roots_for_budgets_and_scale() {
+    let mut model = document();
+    let fields = model.as_object_mut().unwrap();
+    fields.remove("scene");
+    fields.remove("scenes");
+    model["nodes"] = json!([
+        {"children": [1, 2], "scale": [2, 2, 2]},
+        {"mesh": 0},
+        {"mesh": 0}
+    ]);
+    let root = fixture(
+        &model,
+        r#"
+        [gltf.check]
+        profile = "preview"
+        [gltf.check.profiles.preview]
+        max_vertices = 7
+        max_triangles = 3
+        max_draw_calls = 1
+        require_unit_root_scale = true
+        "#,
+    );
+    let (exit, report) = cli(root.path(), &["gltf", "check"]);
+    assert_eq!(exit, Exit::Findings, "{report}");
+    for expected in [
+        "#/nodes: error[gltf/budget-vertices]: active scene uses 8 vertices",
+        "#/nodes: error[gltf/budget-triangles]: active scene uses 4 triangles",
+        "#/nodes: error[gltf/budget-draw-calls]: active scene uses 2 draw calls",
+        "#/nodes/0: error[gltf/root-scale]",
+    ] {
+        assert!(
+            report.contains(expected),
+            "missing {expected} from {report}"
+        );
+    }
+    assert!(!report.contains("gltf/unused-node"), "{report}");
+
+    let (exit, report) = cli(
+        root.path(),
+        &["gltf", "density", "model.gltf", "--format", "json"],
+    );
+    assert_eq!(exit, Exit::Success, "{report}");
+    let report: Value = serde_json::from_str(&report).unwrap();
+    assert_eq!(report["scene"], Value::Null);
+    assert_eq!(report["total_triangles"], 4);
+}
+
+#[test]
+fn invalid_core_hierarchies_and_non_affine_matrices_are_rejected() {
+    let mut model = document();
+    // A root may appear in multiple scenes, but only once within each scene.
+    model["scenes"] = json!([{"nodes": [0]}, {"nodes": [0]}]);
+    let root = fixture(&model, "");
+    let (exit, report) = cli(root.path(), &["gltf", "check"]);
+    assert_eq!(exit, Exit::Success, "{report}");
+
+    for (nodes, scenes, expected) in [
+        (
+            json!([{"mesh": 0}, {"children": [2]}, {"children": [1]}]),
+            json!([{"nodes": [0]}]),
+            "node hierarchy contains a cycle",
+        ),
+        (
+            json!([{"children": [2]}, {"children": [2]}, {"mesh": 0}]),
+            json!([{"nodes": [0, 1]}]),
+            "node 2 occurs more than once in the node hierarchy",
+        ),
+        (
+            json!([{"mesh": 0}]),
+            json!([{"nodes": [0, 0]}]),
+            "scene 0 lists root node 0 more than once",
+        ),
+        (
+            json!([{"children": [1]}, {"mesh": 0}]),
+            json!([{"nodes": [0]}, {"nodes": [1]}]),
+            "scene 1 root node 1 is also a child node",
+        ),
+        (
+            json!([{"mesh": 0, "matrix": [1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]}]),
+            json!([{"nodes": [0]}]),
+            "node 0 has a non-affine or non-finite matrix",
+        ),
+    ] {
+        model["nodes"] = nodes;
+        model["scenes"] = scenes;
+        let root = fixture(&model, "");
+        let (exit, report) = cli(root.path(), &["gltf", "check"]);
+        assert_eq!(exit, Exit::Findings, "{report}");
+        assert!(report.contains("error[gltf/read-model]"), "{report}");
+        assert!(
+            report.contains(expected),
+            "missing {expected} from {report}"
+        );
+        let (exit, report) = cli(root.path(), &["gltf", "density", "model.gltf"]);
+        assert_eq!(exit, Exit::Failure, "{report}");
+        assert!(
+            report.contains(expected),
+            "missing {expected} from {report}"
+        );
+    }
+}
+
+#[test]
 fn unused_definitions_respect_core_and_known_extension_references() {
     let mut model = document();
     model["extensionsUsed"] = json!([

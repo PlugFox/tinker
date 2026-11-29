@@ -2,42 +2,38 @@
 
 use std::collections::BTreeMap;
 
-use gltf::Semantic;
+use gltf::{Node, Semantic};
 use serde_json::Value;
 use tinker_core::{Ctx, Error, Severity};
 
 use super::{Budget, Findings, Profile, geometry, index};
-use crate::model::Model;
+use crate::model::{Model, SceneRoots};
 
 pub(super) fn check(
     ctx: &Ctx,
     model: &Model,
+    roots: &SceneRoots<'_>,
     profile: &Profile,
     name: Option<&str>,
     lods: &BTreeMap<usize, &Budget>,
     findings: &mut Findings<'_>,
 ) -> Result<(), Error> {
-    let scene = model
-        .document
-        .default_scene()
-        .or_else(|| model.document.scenes().next());
-    let Some(scene) = scene else {
-        return Ok(());
-    };
-    check_roots(&scene, profile, findings);
+    check_roots(&roots.nodes, profile, findings);
     let budget = Budget {
         vertices: profile.max_vertices,
         triangles: profile.max_triangles,
         draw_calls: profile.max_draw_calls,
     };
-    let pointer = format!("/scenes/{}", scene.index());
+    let pointer = roots
+        .index
+        .map_or_else(|| "/nodes".into(), |index| format!("/scenes/{index}"));
     if budget.has_limit() {
-        let (counts, _) = count(ctx, model, &scene, 0)?;
+        let (counts, _) = count(ctx, model, &roots.nodes, 0)?;
         budget.check(counts, &pointer, name, None, findings);
     }
     for (&level, budget) in lods {
         if budget.has_limit() {
-            let (counts, present) = count(ctx, model, &scene, level)?;
+            let (counts, present) = count(ctx, model, &roots.nodes, level)?;
             if present {
                 budget.check(counts, &pointer, name, Some(level), findings);
             }
@@ -46,14 +42,14 @@ pub(super) fn check(
     Ok(())
 }
 
-fn check_roots(scene: &gltf::Scene<'_>, profile: &Profile, findings: &mut Findings<'_>) {
+fn check_roots(roots: &[Node<'_>], profile: &Profile, findings: &mut Findings<'_>) {
     if !profile.require_y_up && !profile.require_unit_root_scale {
         return;
     }
     // glTF's world axes and units are fixed. A profile can also constrain the
     // authored root transform, without inferring the orientation of the mesh.
     let tolerance = 1e-5_f32;
-    for node in scene.nodes() {
+    for node in roots {
         let matrix = node.transform().matrix();
         let scale: [f32; 3] = std::array::from_fn(|i| {
             let [x, y, z, _] = matrix[i];
@@ -102,12 +98,12 @@ struct Counts {
 fn count(
     ctx: &Ctx,
     model: &Model,
-    scene: &gltf::Scene<'_>,
+    roots: &[Node<'_>],
     level: usize,
 ) -> Result<(Counts, bool), Error> {
     let nodes: Vec<_> = model.document.nodes().collect();
     let mut visited = vec![false; nodes.len()];
-    let mut pending: Vec<_> = scene.nodes().map(|node| node.index()).collect();
+    let mut pending: Vec<_> = roots.iter().map(Node::index).collect();
     let mut totals = Counts::default();
     let mut present = level == 0;
     while let Some(root) = pending.pop() {

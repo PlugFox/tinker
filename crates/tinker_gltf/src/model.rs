@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use gltf::accessor::{DataType, Dimensions};
 use gltf::json::validation::{Checked, Error as ValidationError};
-use gltf::{Accessor, Document, Primitive, Semantic, buffer};
+use gltf::{Accessor, Document, Node, Primitive, Semantic, buffer};
 use serde_json::Value;
 use tinker_core::{Access, Ctx, Error};
 
@@ -19,7 +19,14 @@ pub(crate) struct Model {
     pub(crate) original: Vec<u8>,
     pub(crate) is_glb: bool,
     pub(crate) extra_glb_chunks: Vec<([u8; 4], Range<usize>)>,
+    hierarchy_roots: Vec<usize>,
     directory: PathBuf,
+}
+
+#[derive(Debug)]
+pub(crate) struct SceneRoots<'a> {
+    pub(crate) index: Option<usize>,
+    pub(crate) nodes: Vec<Node<'a>>,
 }
 
 impl Model {
@@ -45,6 +52,7 @@ impl Model {
         let json = serde_json::from_slice(json_bytes).map_err(|error| invalid(&error))?;
         let root = core_root(json_bytes, &json).map_err(|error| invalid(&error))?;
         let document = checked_document(root).map_err(|error| invalid(&error))?;
+        let hierarchy_roots = hierarchy_roots(&document).map_err(|error| invalid(&error))?;
         let directory = resource_directory(ctx, path)?;
         let buffers = load_buffers(
             ctx,
@@ -63,8 +71,45 @@ impl Model {
             original,
             is_glb,
             extra_glb_chunks: chunks.extra,
+            hierarchy_roots,
             directory,
         })
+    }
+
+    pub(crate) fn scene_roots(&self, requested: Option<usize>) -> Result<SceneRoots<'_>, Error> {
+        let scene = if let Some(index) = requested {
+            Some(
+                self.document
+                    .scenes()
+                    .nth(index)
+                    .ok_or_else(|| Error::Usage(format!("scene index {index} does not exist")))?,
+            )
+        } else {
+            self.document
+                .default_scene()
+                .or_else(|| self.document.scenes().next())
+        };
+        if let Some(scene) = scene {
+            return Ok(SceneRoots {
+                index: Some(scene.index()),
+                nodes: scene.nodes().collect(),
+            });
+        }
+        // Mutant (`mutant_gltf_implicit_roots_ignored`): leave scene-less models with no active nodes.
+        let nodes = if cfg!(mutant = "mutant_gltf_implicit_roots_ignored") {
+            Vec::new()
+        } else {
+            self.hierarchy_roots
+                .iter()
+                .map(|&index| {
+                    self.document
+                        .nodes()
+                        .nth(index)
+                        .expect("roots are document nodes")
+                })
+                .collect()
+        };
+        Ok(SceneRoots { index: None, nodes })
     }
 
     pub(crate) fn resource(&self, ctx: &Ctx, uri: &str) -> Result<Vec<u8>, Error> {
@@ -389,6 +434,77 @@ fn checked_document(root: gltf::json::Root) -> Result<Document, String> {
         invalid = Some(format!("{path}: {error}"));
     });
     invalid.map_or_else(|| Ok(Document::from_json_without_validation(root)), Err)
+}
+
+fn hierarchy_roots(document: &Document) -> Result<Vec<usize>, String> {
+    let mut has_parent = vec![false; document.nodes().len()];
+    for node in document.nodes() {
+        for child in node.children() {
+            has_parent[child.index()] = true;
+        }
+    }
+    let roots: Vec<_> = document
+        .nodes()
+        .filter(|node| !has_parent[node.index()])
+        .collect();
+    // Mutant (`mutant_gltf_hierarchy_unchecked`): accept invalid node hierarchies and transforms.
+    if !cfg!(mutant = "mutant_gltf_hierarchy_unchecked") {
+        validate_hierarchy(document, &has_parent, &roots)?;
+    }
+    Ok(roots.iter().map(Node::index).collect())
+}
+
+fn validate_hierarchy(
+    document: &Document,
+    has_parent: &[bool],
+    roots: &[Node<'_>],
+) -> Result<(), String> {
+    for (index, node) in document.as_json().nodes.iter().enumerate() {
+        if let Some(matrix) = node.matrix
+            && (matrix[3] != 0.0
+                || matrix[7] != 0.0
+                || matrix[11] != 0.0
+                || matrix[15].to_bits() != 1.0_f32.to_bits()
+                || matrix.iter().any(|value| !value.is_finite()))
+        {
+            return Err(format!(
+                "node {index} has a non-affine or non-finite matrix"
+            ));
+        }
+    }
+    let mut pending = roots.to_vec();
+    let mut seen = vec![false; has_parent.len()];
+    while let Some(node) = pending.pop() {
+        if std::mem::replace(&mut seen[node.index()], true) {
+            return Err(format!(
+                "node {} occurs more than once in the node hierarchy",
+                node.index()
+            ));
+        }
+        pending.extend(node.children());
+    }
+    if seen.contains(&false) {
+        return Err("node hierarchy contains a cycle".into());
+    }
+    let mut last_scene = vec![None; has_parent.len()];
+    for scene in document.scenes() {
+        for node in scene.nodes() {
+            let index = node.index();
+            if has_parent[index] {
+                return Err(format!(
+                    "scene {} root node {index} is also a child node",
+                    scene.index()
+                ));
+            }
+            if last_scene[index].replace(scene.index()) == Some(scene.index()) {
+                return Err(format!(
+                    "scene {} lists root node {index} more than once",
+                    scene.index()
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn load_buffers(

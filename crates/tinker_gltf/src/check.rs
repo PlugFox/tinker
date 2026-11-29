@@ -175,8 +175,9 @@ impl Command for GltfCheck {
                 }
             };
             if let Some(model) = &model {
-                scene::check(ctx, model, profile, name, &lods, &mut findings)?;
-                usage::check(model, &mut findings);
+                let roots = model.scene_roots(None)?;
+                scene::check(ctx, model, &roots, profile, name, &lods, &mut findings)?;
+                usage::check(model, &roots, &mut findings);
                 geometry::check(ctx, model, profile, &mut findings)?;
                 textures::check(ctx, model, profile, &mut findings)?;
                 check_required_extensions(model, profile, &mut findings);

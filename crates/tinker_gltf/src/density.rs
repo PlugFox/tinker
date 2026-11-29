@@ -223,7 +223,7 @@ fn analyze(
     scene: Option<usize>,
     resolution: u8,
 ) -> Result<Output, Error> {
-    let (scene, mut instances) = scene_instances(ctx, &model.document, scene)?;
+    let (scene, mut instances) = scene_instances(ctx, model, scene)?;
     let mut meshes = Vec::new();
     let mut nodes = Vec::new();
     for mesh in model.document.meshes() {
@@ -297,67 +297,27 @@ struct Instance {
 
 fn scene_instances(
     ctx: &Ctx,
-    document: &Document,
+    model: &Model,
     scene: Option<usize>,
 ) -> Result<(Option<usize>, Vec<Vec<Instance>>), Error> {
-    let scene = if let Some(index) = scene {
-        Some(
-            document
-                .scenes()
-                .nth(index)
-                .ok_or_else(|| Error::Usage(format!("scene index {index} does not exist")))?,
-        )
-    } else {
-        document
-            .default_scene()
-            .or_else(|| document.scenes().next())
-    };
-    let mut has_parent = vec![false; document.nodes().len()];
-    for node in document.nodes() {
-        for child in node.children() {
-            if std::mem::replace(&mut has_parent[child.index()], true) {
-                return Err(Error::Failed(format!(
-                    "node {} has more than one parent",
-                    child.index()
-                )));
-            }
-        }
-    }
-    let roots: Vec<_> = if let Some(scene) = &scene {
-        scene.nodes().collect()
-    } else {
-        document
-            .nodes()
-            .filter(|node| !has_parent[node.index()])
-            .collect()
-    };
-    if roots.iter().any(|node| has_parent[node.index()]) {
-        return Err(Error::Failed("a scene root is also a child node".into()));
-    }
-    let mut by_mesh: Vec<_> = document.meshes().map(|_| Vec::new()).collect();
-    let mut pending: Vec<_> = roots.into_iter().map(|node| (node, IDENTITY)).collect();
-    let mut visited = vec![false; has_parent.len()];
+    let scene = model.scene_roots(scene)?;
+    let mut by_mesh: Vec<_> = model.document.meshes().map(|_| Vec::new()).collect();
+    let mut pending: Vec<_> = scene
+        .nodes
+        .into_iter()
+        .map(|node| (node, IDENTITY))
+        .collect();
     while let Some((node, parent)) = pending.pop() {
         ctx.execution().check()?;
-        if std::mem::replace(&mut visited[node.index()], true) {
-            return Err(Error::Failed(format!(
-                "node {} appears twice in the scene",
-                node.index()
-            )));
-        }
         let local = node
             .transform()
             .matrix()
             .map(|column| column.map(f64::from));
         let transform = multiply(parent, local);
-        if local[0][3] != 0.0
-            || local[1][3] != 0.0
-            || local[2][3] != 0.0
-            || (local[3][3] - 1.0).abs() > f64::EPSILON
-            || !transform
-                .iter()
-                .flatten()
-                .all(|coordinate| coordinate.is_finite())
+        if !transform
+            .iter()
+            .flatten()
+            .all(|coordinate| coordinate.is_finite())
         {
             return Err(Error::Failed(format!(
                 "node {} has an invalid world transform",
@@ -379,10 +339,7 @@ fn scene_instances(
         }
         pending.extend(node.children().map(|child| (child, transform)));
     }
-    if scene.is_none() && visited.iter().any(|visited| !visited) {
-        return Err(Error::Failed("node hierarchy contains a cycle".into()));
-    }
-    Ok((scene.map(|scene| scene.index()), by_mesh))
+    Ok((scene.index, by_mesh))
 }
 
 struct Geometry {

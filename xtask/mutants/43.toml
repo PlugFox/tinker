@@ -75,3 +75,15 @@ name = "mutant_gltf_pointer_rejected"
 breaks = "Legal KHR_animation_pointer targets have to supply a core target node"
 package = "tinker_gltf"
 test = "model::pointer_tests::pointer_animation_loads_without_a_core_node_target"
+
+[[mutant]]
+name = "mutant_gltf_implicit_roots_ignored"
+breaks = "Scene-less models omit hierarchy roots from model budgets and root policies"
+package = "tinker_gltf"
+test = "check::tests::scene_less_models_use_hierarchy_roots_for_budgets_and_scale"
+
+[[mutant]]
+name = "mutant_gltf_hierarchy_unchecked"
+breaks = "Native glTF commands accept invalid node hierarchies and non-affine matrices"
+package = "tinker_gltf"
+test = "check::tests::invalid_core_hierarchies_and_non_affine_matrices_are_rejected"
