@@ -24,7 +24,8 @@ How a project may be used:
 | ignore | Unlicense OR MIT | depend | the parallel, gitignore-aware walk |
 | dunce | CC0-1.0 OR MIT-0 OR Apache-2.0 | depend | canonical workspace paths |
 | similar | Apache-2.0 | depend | unified diffs for proposed changes |
-| tempfile | MIT OR Apache-2.0 | depend | same-directory temporary files for atomic writes |
+| tempfile | MIT OR Apache-2.0 | depend | same-directory temporary files for atomic writes and output capture for program probes |
+| regex, semver | MIT OR Apache-2.0 | depend | parsing external program versions and testing known-good requirements |
 | blake3 | CC0-1.0 OR Apache-2.0 | depend | content hashes of the cache |
 | insta | Apache-2.0 | depend (dev) | snapshot tests |
 | ratatui, ratatui-image | MIT | depend | the TUI and images in the terminal |

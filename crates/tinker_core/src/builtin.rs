@@ -6,10 +6,11 @@ use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Command, Ctx, Effect, Error, Meta, Registry, Render, path::mcp_name};
+use crate::{Command, Ctx, Effect, Error, Meta, Registry, Render, doctor::Doctor, path::mcp_name};
 
 pub fn register(registry: &mut Registry) {
     registry.add(Commands);
+    registry.add(Doctor);
 }
 
 struct Commands;
@@ -111,6 +112,8 @@ mod tests {
             json!([
                 {"path": ["commands"], "name": "commands", "summary": "List registered commands",
                  "toolset": "commands", "effect": "ReadOnly", "idempotent": true, "programs": []},
+                {"path": ["doctor"], "name": "doctor", "summary": "Report optional external programs",
+                 "toolset": "doctor", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["flutter", "generate", "a"], "name": "flutter_generate_a", "summary": "Generate A",
                  "toolset": "flutter", "effect": "ReadOnly", "idempotent": true, "programs": []},
                 {"path": ["flutter", "generate", "b"], "name": "flutter_generate_b", "summary": "Generate B",
@@ -130,6 +133,7 @@ mod tests {
             output,
             concat!(
                 "commands  List registered commands\n",
+                "doctor  Report optional external programs\n",
                 "flutter generate a  Generate A\n",
                 "flutter generate b  Generate B\n",
                 "svg check  Check an SVG\n",

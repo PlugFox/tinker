@@ -1,9 +1,12 @@
 //! A registry shared by frontends, ordered by command path.
 
 use std::any::type_name;
+use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::fmt;
+use std::path::Path;
 
-use crate::{Command, DynCommand, Group, path};
+use crate::{Command, Ctx, DynCommand, Error, Group, Program, path};
 
 struct Entry {
     command: Box<dyn DynCommand>,
@@ -13,6 +16,7 @@ struct Entry {
 pub struct Registry {
     groups: &'static [Group],
     entries: Vec<Entry>,
+    programs: BTreeMap<&'static str, &'static Program>,
 }
 
 impl Registry {
@@ -21,6 +25,7 @@ impl Registry {
         Self {
             groups,
             entries: Vec::new(),
+            programs: BTreeMap::new(),
         }
     }
 
@@ -28,7 +33,8 @@ impl Registry {
     ///
     /// # Panics
     ///
-    /// Panics if the path is invalid, clashes with another command, or has an undescribed group.
+    /// Panics if the path is invalid, clashes with another command, has an undescribed group,
+    /// or names an undeclared external program.
     pub fn add<C: Command>(&mut self, command: C) {
         let path = C::META.path;
         assert!(
@@ -38,6 +44,15 @@ impl Registry {
         );
 
         let type_name = type_name::<C>();
+        for id in C::META.programs {
+            // Mutant (`mutant_program_undeclared_accepted`): a program ID needs no declaration.
+            assert!(
+                cfg!(mutant = "mutant_program_undeclared_accepted")
+                    || self.programs.contains_key(id),
+                "command {:?} names undeclared program `{id}`",
+                path.join(" ")
+            );
+        }
         let index = match self.search(path) {
             // Mutant (`mutant_core_duplicate_path_accepted`): keep the second command.
             Ok(index) if cfg!(mutant = "mutant_core_duplicate_path_accepted") => {
@@ -86,6 +101,42 @@ impl Registry {
         );
     }
 
+    /// Declare an external program before registering commands that name it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a program with the same ID has a different declaration.
+    pub fn add_program(&mut self, program: &'static Program) {
+        assert_eq!(
+            *self.programs.entry(program.id).or_insert(program),
+            program,
+            "conflicting declarations for program `{}`",
+            program.id
+        );
+    }
+
+    /// Build a context with the registered commands and program declarations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the workspace root cannot be made absolute.
+    pub fn context(&self, root: impl AsRef<Path>) -> Result<Ctx, Error> {
+        self.context_with_program_path(root, std::env::var_os("PATH"))
+    }
+
+    pub(crate) fn context_with_program_path(
+        &self,
+        root: impl AsRef<Path>,
+        program_path: Option<OsString>,
+    ) -> Result<Ctx, Error> {
+        Ctx::with_programs(
+            root,
+            self.iter().map(DynCommand::meta).collect(),
+            self.programs.values().copied().collect(),
+            program_path,
+        )
+    }
+
     #[must_use]
     pub fn get(&self, path: &[&str]) -> Option<&dyn DynCommand> {
         self.search(path)
@@ -121,7 +172,7 @@ impl fmt::Debug for Registry {
 #[cfg(test)]
 mod tests {
     use crate::GROUPS;
-    use crate::test_support::{DUPLICATE, LEAF, MISSING_GROUP, SVG, TestCommand};
+    use crate::test_support::{DUPLICATE, FIXTURE_PROGRAM, LEAF, MISSING_GROUP, SVG, TestCommand};
 
     use super::Registry;
 
@@ -129,6 +180,7 @@ mod tests {
     #[should_panic(expected = "duplicate command path \"svg check\"")]
     fn a_second_command_with_the_same_path_is_refused() {
         let mut registry = Registry::new(GROUPS);
+        registry.add_program(&FIXTURE_PROGRAM);
         registry.add(TestCommand::<SVG>::default());
         registry.add(TestCommand::<DUPLICATE>::default());
     }
@@ -138,6 +190,7 @@ mod tests {
         for shorter_first in [false, true] {
             let result = std::panic::catch_unwind(|| {
                 let mut registry = Registry::new(GROUPS);
+                registry.add_program(&FIXTURE_PROGRAM);
                 if shorter_first {
                     registry.add(TestCommand::<LEAF>::default());
                     registry.add(TestCommand::<SVG>::default());

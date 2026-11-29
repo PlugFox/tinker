@@ -135,7 +135,9 @@ find it, how to read its version, which versions are known to work, what to inst
 and:
 
 - `tinker doctor` lists every declared program, whether it was found, its version, and the
-  commands it unlocks;
+  commands it unlocks. The report exits successfully even when a program is missing;
+- `Ctx::program` looks up declared executable names on PATH and probes the version with a
+  ten-second timeout. A found program can have an unknown version;
 - a command whose program is missing fails with that install hint;
 - wrapping a program is a normal way to build a command (D-002). A program tinker could
   never link -- copyleft or proprietary -- is only ever run (D-011).

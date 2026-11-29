@@ -55,6 +55,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 dunce = "1"
 ignore = "0.4"
 similar = "2"
+semver = "1"
 
 # The fixture and slow test harnesses (D-021).
 datatest-stable = "0.3"

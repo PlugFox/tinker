@@ -1,10 +1,11 @@
 //! The workspace root and registered command metadata available to a running command.
 
+use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
-use crate::{Error, Meta};
+use crate::{Error, Found, Meta, Program, program};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
@@ -16,6 +17,8 @@ pub enum Access {
 pub struct Ctx {
     root: PathBuf,
     commands: Vec<Meta>,
+    programs: Vec<&'static Program>,
+    program_path: Option<OsString>,
 }
 
 impl Ctx {
@@ -25,9 +28,23 @@ impl Ctx {
     ///
     /// Returns an error if the root cannot be made absolute.
     pub fn new(root: impl AsRef<Path>, commands: Vec<Meta>) -> Result<Self, Error> {
+        Self::with_programs(root, commands, Vec::new(), std::env::var_os("PATH"))
+    }
+
+    pub(crate) fn with_programs(
+        root: impl AsRef<Path>,
+        commands: Vec<Meta>,
+        programs: Vec<&'static Program>,
+        program_path: Option<OsString>,
+    ) -> Result<Self, Error> {
         let root = std::path::absolute(root)
             .map_err(|error| Error::Failed(format!("could not resolve workspace root: {error}")))?;
-        Ok(Self { root, commands })
+        Ok(Self {
+            root,
+            commands,
+            programs,
+            program_path,
+        })
     }
 
     #[must_use]
@@ -38,6 +55,26 @@ impl Ctx {
     #[must_use]
     pub fn commands(&self) -> &[Meta] {
         &self.commands
+    }
+
+    /// The registry's program declarations, ordered by ID.
+    #[must_use]
+    pub fn programs(&self) -> &[&'static Program] {
+        &self.programs
+    }
+
+    /// Find a declared program on PATH and probe its version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a missing-program error with the declaration's install hint if no
+    /// executable is found, or a failure if the ID was never declared.
+    pub fn program(&self, id: &str) -> Result<Found, Error> {
+        let index = self
+            .programs
+            .binary_search_by(|program| program.id.cmp(id))
+            .map_err(|_| Error::Failed(format!("undeclared external program `{id}`")))?;
+        program::find(self.programs[index], self.program_path.as_deref())
     }
 
     /// Resolve an input path. Relative reads and all writes stay inside the workspace.

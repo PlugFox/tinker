@@ -8,7 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use tinker_core::{Ctx, DynCommand, Error, Exit, Registry};
+use tinker_core::{Error, Exit, Registry};
 
 use crate::{registry, words};
 
@@ -113,7 +113,7 @@ pub fn json(register: fn(&mut Registry), case: &Path, path: &[&str], input: Valu
             let command = registry
                 .get(path)
                 .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
-            let ctx = Ctx::new(root, registry.iter().map(DynCommand::meta).collect())?;
+            let ctx = registry.context(root)?;
             command.run_json(&ctx, input)
         };
         match run().and_then(|output| {

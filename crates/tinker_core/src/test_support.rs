@@ -1,13 +1,14 @@
 //! Fake commands for exercising the core without linking a domain.
 
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use clap::Args;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::{Command, Ctx, Effect, Error, GROUPS, Meta, Registry, Render, Status};
+use crate::{Command, Ctx, Effect, Error, GROUPS, Meta, Program, Registry, Render, Status};
 
 pub(super) const A: usize = 0;
 pub(super) const B: usize = 1;
@@ -15,6 +16,52 @@ pub(super) const SVG: usize = 2;
 pub(super) const DUPLICATE: usize = 3;
 pub(super) const LEAF: usize = 4;
 pub(super) const MISSING_GROUP: usize = 5;
+
+pub(super) const FIXTURE_PROGRAM: Program = Program {
+    id: "fixture-tool",
+    names: &["fixture-tool", "fixture-tool.cmd"],
+    version_args: &["--version"],
+    version_pattern: r"fake ([0-9]+\.[0-9]+\.[0-9]+)",
+    known_good: ">=1.0",
+    install: "Install the fixture tool from https://example.com/fixture-tool.",
+};
+
+pub(super) const MISSING_PROGRAM: Program = Program {
+    id: "missing-tool",
+    names: &["missing-tool", "missing-tool.cmd"],
+    install: "Install the missing tool from https://example.com/missing-tool.",
+    ..FIXTURE_PROGRAM
+};
+
+pub(super) fn fake_program(directory: &Path, output: &str, stderr: bool) -> PathBuf {
+    let redirect = if stderr { " >&2" } else { "" };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let path = directory.join("fixture-tool");
+        std::fs::write(
+            &path,
+            format!(
+                "#!/bin/sh\n[ \"$1\" = --version ] || exit 17\nprintf '%s\\n' '{output}'{redirect}\n"
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        path
+    }
+    #[cfg(windows)]
+    {
+        let path = directory.join("fixture-tool.cmd");
+        std::fs::write(
+            &path,
+            format!(
+                "@echo off\r\nif not \"%~1\"==\"--version\" exit /b 17\r\necho {output}{redirect}\r\n"
+            ),
+        )
+        .unwrap();
+        path
+    }
+}
 
 const PATHS: &[&[&str]] = &[
     &["flutter", "generate", "a"],
@@ -119,8 +166,31 @@ impl Render for Output {
     }
 }
 
+pub(super) struct NeedsProgram;
+
+impl Command for NeedsProgram {
+    type Input = TestInput;
+    type Output = Output;
+
+    const META: Meta = Meta {
+        path: &["needs-program"],
+        summary: "Use an external program",
+        programs: &["missing-tool"],
+        ..TestCommand::<A>::META
+    };
+
+    fn run(&self, ctx: &Ctx, input: TestInput) -> Result<Output, Error> {
+        ctx.program(MISSING_PROGRAM.id)?;
+        Ok(Output {
+            path: Self::META.path,
+            input,
+        })
+    }
+}
+
 pub(super) fn registry() -> Registry {
     let mut registry = Registry::new(GROUPS);
+    registry.add_program(&FIXTURE_PROGRAM);
     registry.add(TestCommand::<SVG>::default());
     registry.add(TestCommand::<B>::default());
     registry.add(TestCommand::<A>::default());

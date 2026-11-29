@@ -1,0 +1,25 @@
+# #14: declared optional programs and doctor.
+
+[[mutant]]
+name = "mutant_program_version_unread"
+breaks = "the version is never parsed"
+package = "tinker_core"
+test = "program::tests::a_program_on_the_path_is_found_and_its_version_read"
+
+[[mutant]]
+name = "mutant_program_missing_exit_four"
+breaks = "a missing program exits 4, as a failure"
+package = "tinker_core"
+test = "program::tests::a_missing_program_fails_with_its_install_hint_and_exit_three"
+
+[[mutant]]
+name = "mutant_program_undeclared_accepted"
+breaks = "a command may name an undeclared program"
+package = "tinker_core"
+test = "program::tests::a_command_that_names_an_undeclared_program_is_refused"
+
+[[mutant]]
+name = "mutant_doctor_omits_unlocked_commands"
+breaks = "doctor lists programs without their commands"
+package = "tinker_core"
+test = "doctor::tests::doctor_lists_every_program_and_the_commands_it_unlocks"

@@ -97,6 +97,18 @@ pub fn run(
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
 ) -> Exit {
+    run_with_context(registry, args, stdout, stderr, |root| {
+        registry.context(root)
+    })
+}
+
+pub(crate) fn run_with_context(
+    registry: &Registry,
+    args: impl IntoIterator<Item = impl Into<OsString> + Clone>,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+    context: impl FnOnce(&Path) -> Result<Ctx, Error>,
+) -> Exit {
     let matches = match command(registry).try_get_matches_from(args) {
         Ok(matches) => matches,
         Err(error) => {
@@ -115,7 +127,7 @@ pub fn run(
         }
     };
 
-    match dispatch(registry, &matches, stdout, stderr) {
+    match dispatch(registry, &matches, stdout, stderr, context) {
         Ok(exit) => exit,
         Err(error) => print_error(&error, stderr),
     }
@@ -126,6 +138,7 @@ fn dispatch(
     mut matches: &ArgMatches,
     stdout: &mut dyn Write,
     stderr: &mut dyn Write,
+    context: impl FnOnce(&Path) -> Result<Ctx, Error>,
 ) -> Result<Exit, Error> {
     let mut path = Vec::new();
     while let Some((name, child)) = matches.subcommand() {
@@ -135,7 +148,7 @@ fn dispatch(
     let root = matches
         .get_one::<PathBuf>(ROOT)
         .map_or(Path::new("."), PathBuf::as_path);
-    let ctx = Ctx::new(root, registry.iter().map(DynCommand::meta).collect())?;
+    let ctx = context(root)?;
 
     // Mutant (`mutant_cli_first_leaf_runs`): dispatch to the first command in the matched group.
     let command = if cfg!(mutant = "mutant_cli_first_leaf_runs") {
@@ -215,7 +228,9 @@ mod tests {
 
     use serde_json::json;
 
-    use crate::test_support::{A, B, Output, SVG, TestCommand, TestInput, registry};
+    use crate::test_support::{
+        A, B, FIXTURE_PROGRAM, Output, SVG, TestCommand, TestInput, registry,
+    };
     use crate::{Ctx, Exit, GROUPS, Registry};
 
     use super::{command, run};
@@ -224,6 +239,7 @@ mod tests {
     fn a_nested_command_line_reaches_its_command_with_its_input() {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let mut registry = Registry::new(GROUPS);
+        registry.add_program(&FIXTURE_PROGRAM);
         registry.add(TestCommand::<A>::recording(Arc::clone(&calls)));
         registry.add(TestCommand::<B>::recording(Arc::clone(&calls)));
         registry.add(TestCommand::<SVG>::recording(Arc::clone(&calls)));
@@ -249,7 +265,7 @@ mod tests {
         let registry = registry();
         let path = &["flutter", "generate", "b"];
         let command = registry.get(path).unwrap();
-        let ctx = Ctx::new(".", registry.iter().map(crate::DynCommand::meta).collect()).unwrap();
+        let ctx = registry.context(".").unwrap();
         let matches = command
             .augment(clap::Command::new("b"))
             .try_get_matches_from(["b", "--size", "3", "in.svg"])

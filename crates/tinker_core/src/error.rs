@@ -15,6 +15,10 @@ impl Error {
     pub fn exit(&self) -> Exit {
         match self {
             Self::Usage(_) => Exit::Usage,
+            // Mutant (`mutant_program_missing_exit_four`): a missing program exits as a failure.
+            Self::MissingProgram { .. } if cfg!(mutant = "mutant_program_missing_exit_four") => {
+                Exit::Failure
+            }
             Self::MissingProgram { .. } => Exit::MissingProgram,
             Self::Failed(_) => Exit::Failure,
         }
