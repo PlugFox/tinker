@@ -69,3 +69,9 @@ name = "mutant_gltf_validator_findings_ignored"
 breaks = "Official validation findings are discarded"
 package = "tinker_gltf"
 test = "check::validator::tests::official_messages_keep_codes_severity_and_pointers"
+
+[[mutant]]
+name = "mutant_gltf_pointer_rejected"
+breaks = "Legal KHR_animation_pointer targets have to supply a core target node"
+package = "tinker_gltf"
+test = "model::pointer_tests::pointer_animation_loads_without_a_core_node_target"
