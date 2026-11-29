@@ -1,0 +1,1 @@
+gltf simplify model.gltf --triangles 1 --error 0 --output simple.glb --format json

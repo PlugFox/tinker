@@ -1,0 +1,48 @@
+---
+source: crates/tinker_gltf/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+{
+  "results": [
+    {
+      "path": "model.gltf",
+      "changed": true,
+      "triangles_before": 0,
+      "triangles_after": 0,
+      "target_triangles": null,
+      "target_met": null,
+      "max_relative_error": null,
+      "objects_removed": 2,
+      "duplicates_merged": 0,
+      "primitives_reordered": 0,
+      "primitives_simplified": 0
+    }
+  ]
+}
+--- stderr
+--- a/model.gltf
++++ b/model.gltf
+@@ -1,6 +1,17 @@
+ {
+-  "asset": {"version": "2.0"},
+-  "scenes": [{"nodes": [1]}],
+-  "nodes": [{"name": "Unreferenced"}, {"name": "Root"}],
+-  "materials": [{"name": "Unreferenced"}]
++  "asset": {
++    "version": "2.0"
++  },
++  "scenes": [
++    {
++      "nodes": [
++        0
++      ]
++    }
++  ],
++  "nodes": [
++    {
++      "name": "Root"
++    }
++  ]
+ }

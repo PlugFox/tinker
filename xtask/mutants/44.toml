@@ -1,0 +1,37 @@
+# #44: Lossless glTF rewrites, simplification and LODs.
+
+[[mutant]]
+name = "mutant_gltf_no_prune"
+breaks = "Unused glTF objects and stale references survive optimization."
+package = "tinker_gltf"
+test = "optimize::tests::pruning_keeps_scene_animation_and_skin_references"
+
+[[mutant]]
+name = "mutant_gltf_no_dedup"
+breaks = "Identical accessors and materials retain separate entries."
+package = "tinker_gltf"
+test = "optimize::tests::dedup_merges_accessors_and_materials_with_identical_values"
+
+[[mutant]]
+name = "mutant_gltf_no_cache_reorder"
+breaks = "Triangle order retains the original vertex cache misses."
+package = "tinker_gltf"
+test = "optimize::tests::cache_reorder_improves_locality_and_preserves_all_vertex_streams"
+
+[[mutant]]
+name = "mutant_gltf_no_simplification"
+breaks = "The triangles remain unchanged despite a feasible target."
+package = "tinker_gltf"
+test = "optimize::tests::simplification_obeys_triangle_and_error_budgets"
+
+[[mutant]]
+name = "mutant_gltf_first_lod_only"
+breaks = "Only one of several requested LOD files is produced."
+package = "tinker_gltf"
+test = "optimize::tests::lod_outputs_are_independent_self_contained_assets"
+
+[[mutant]]
+name = "mutant_gltf_unsafe_by_default"
+breaks = "The CLI applies unsafe simplification without explicit permission."
+package = "tinker_gltf"
+test = "optimize::tests::cli_simplification_previews_unless_unsafe_writes_are_allowed"

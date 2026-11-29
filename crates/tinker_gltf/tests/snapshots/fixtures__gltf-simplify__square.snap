@@ -1,0 +1,25 @@
+---
+source: crates/tinker_gltf/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+{
+  "results": [
+    {
+      "path": "simple.glb",
+      "changed": true,
+      "triangles_before": 2,
+      "triangles_after": 2,
+      "target_triangles": 1,
+      "target_met": false,
+      "max_relative_error": 0.0,
+      "objects_removed": 0,
+      "duplicates_merged": 0,
+      "primitives_reordered": 0,
+      "primitives_simplified": 0
+    }
+  ]
+}
+--- stderr
+create simple.glb (576 bytes)
