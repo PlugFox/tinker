@@ -545,8 +545,17 @@ fn remapping_checks_stream_lengths_before_expanding_implicit_zeroes() {
 }
 
 fn transform(ctx: &Ctx, operation: &str, input: &str, output: &str, args: &[&str]) {
-    let program = std::env::var_os("GLTF_TRANSFORM").unwrap_or_else(|| "gltf-transform".into());
-    let output = Process::new(&program)
+    let mut command = if let Some(program) = std::env::var_os("GLTF_TRANSFORM") {
+        Process::new(program)
+    } else if cfg!(windows) {
+        // Package managers can expose an npm binary as a .cmd wrapper on Windows.
+        let mut runner = Process::new("cmd.exe");
+        runner.args(["/D", "/C", "gltf-transform"]);
+        runner
+    } else {
+        Process::new("gltf-transform")
+    };
+    let output = command
         .current_dir(ctx.root())
         .args([operation, input, output])
         .args(args)

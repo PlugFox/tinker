@@ -3,6 +3,10 @@
 # (.github/workflows/gate.yml) installs them beside mise.toml's with `MISE_ENV=gate`; locally,
 # `MISE_ENV=gate mise install`. A tool joins with the first slow test that runs it.
 
+[tools]
+"core:node" = "22.22.3"
+"npm:@gltf-transform/cli" = "4.5.1"
+
 [tools."http:flutter"]
 version = "3.47.9"
 bin_path = "bin"
