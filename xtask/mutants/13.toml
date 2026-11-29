@@ -1,0 +1,35 @@
+[[mutant]]
+name = "mutant_cpu_exceeds_core_limit"
+breaks = "A CPU pool uses only its configured number of workers."
+package = "tinker_core"
+test = "cpu::tests::pool_uses_only_the_requested_number_of_cores"
+
+[[mutant]]
+name = "mutant_cpu_runs_inline"
+breaks = "A command's CPU closure runs off the calling thread on the Rayon pool."
+package = "tinker_core"
+test = "cpu::tests::context_runs_work_on_rayon_workers"
+
+[[mutant]]
+name = "mutant_cpu_ignores_byte_limit"
+breaks = "Work waits when its estimate would exceed the shared memory budget."
+package = "tinker_core"
+test = "cpu::tests::tasks_wait_for_bytes_and_share_the_pool_when_they_fit"
+
+[[mutant]]
+name = "mutant_cpu_rejects_oversized"
+breaks = "Work estimated above the budget can still run."
+package = "tinker_core"
+test = "cpu::tests::a_task_larger_than_the_pool_capacity_completes"
+
+[[mutant]]
+name = "mutant_cpu_admits_oversized_together"
+breaks = "An oversized task reserves the full budget and executes alone."
+package = "tinker_core"
+test = "cpu::tests::oversized_tasks_wait_and_run_without_other_reservations"
+
+[[mutant]]
+name = "mutant_cpu_wait_ignores_cancellation"
+breaks = "Cancellation removes a queued task even when the budget remains occupied."
+package = "tinker_core"
+test = "cpu::tests::cancelling_a_waiter_removes_it_while_the_budget_is_still_held"

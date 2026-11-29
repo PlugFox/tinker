@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::check::DynCheck;
 use crate::config::{ConfigTree, ProjectConfig, SectionPath};
+use crate::cpu;
 use crate::{ConfigSection, Error, Execution, Found, Meta, Program, program};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,6 +211,23 @@ impl Ctx {
     #[must_use]
     pub fn execution(&self) -> &Execution {
         &self.execution
+    }
+
+    /// Run CPU work in the shared Rayon pool. Estimate peak working bytes allocated by
+    /// `work`, including decoded buffers and scratch space. The reservation ends when
+    /// `work` returns, so keep use of large intermediate buffers inside the closure.
+    /// From async code, call this through a blocking task.
+    ///
+    /// # Errors
+    /// Returns an error if the invocation is cancelled, the pool cannot be started or
+    /// the caller is already on a Rayon worker.
+    pub fn cpu<T: Send>(
+        &self,
+        estimated_bytes: u64,
+        work: impl FnOnce() -> T + Send,
+    ) -> Result<T, Error> {
+        self.execution.check()?;
+        cpu::shared()?.run(estimated_bytes, &self.execution, work)
     }
 
     #[must_use]

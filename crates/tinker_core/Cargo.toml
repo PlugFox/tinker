@@ -20,6 +20,7 @@ ctrlc.workspace = true
 dunce.workspace = true
 fluent-uri.workspace = true
 ignore.workspace = true
+rayon.workspace = true
 regex.workspace = true
 schemars.workspace = true
 semver.workspace = true

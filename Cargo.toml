@@ -65,6 +65,7 @@ ctrlc = "3.5"
 dunce = "1"
 fluent-uri = "0.4"
 ignore = "0.4"
+rayon = "1.12"
 similar = "2"
 semver = "1"
 

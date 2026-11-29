@@ -140,7 +140,10 @@ Two worlds, never mixed (D-003):
 - **CPU work** -- decoding, packing, encoding, parsing, mesh analysis -- runs on a rayon
   pool. The pool is bounded by **memory as well as cores**: a decoded 4096 x 4096 RGBA
   image is 64 MiB, and eight of them at once on an eight-core runner is half a gigabyte, so
-  a task declares its estimated footprint and waits for budget.
+  a task declares its estimated peak working bytes to [`Ctx::cpu`](../crates/tinker_core/src/ctx.rs).
+  One process shares a lazily started pool with the available CPU count and a 256 MiB budget.
+  Tasks reserve in arrival order, and an oversized task reserves the whole budget and runs alone.
+  Keep large intermediate allocations inside the reservation. Async callers await a blocking task.
 - **I/O** -- the Flutter VM Service, adb, the MCP transport, external processes -- runs on
   tokio. CPU work reached from async code is handed to the rayon pool, never run on a
   runtime thread.
