@@ -1,7 +1,7 @@
 # Architecture
 
-The intended shape. Only `tinker`, `tinker_core` and `xtask` exist; the rest is the plan the
-issues build.
+The intended shape. The binary, core, test kit, and `xtask` exist. The remaining crates
+are planned in the issues.
 
 ## Layers
 
@@ -179,21 +179,21 @@ and its dependencies again:
 | Binary | What | Runs by default |
 |---|---|---|
 | unit tests in `src/` | names that read as sentences | yes |
-| `tests/fixtures.rs` | `harness = false`, datatest-stable: one nextest test per folder `tests/fixtures/<command path>/<case>/`, which holds a `cmd` file (the command line after `tinker`) and the inputs; insta snapshots with explicit names of the exit code, stdout, the JSON output and the files written; the slow tier analyzes what a generator's cases write (`flutter analyze` on generated Dart). It also runs the contract of every command the crate registers | yes |
+| `tests/fixtures.rs` | `harness = false`, datatest-stable. Each folder under `tests/fixtures/<command path>/<case>/` holds a `cmd` file and the inputs. Nextest runs a test per case and one for the crate's command contracts. Insta snapshots record the exit code, output streams, and new or changed files. | yes |
 | `tests/slow.rs` | `harness = false`, libtest-mimic: differential tests against the tool a command was ported from, renders, corpora. Each test is listed as ignored; the gate runs them with `--run-ignored all`, where a missing tool fails with its install hint instead of passing | no |
 
-- **The test kit** (`tinker_testkit`, a dev-only lib):
-  - `cli` runs a command line through the same parser and dispatch as the binary, in a
-    temporary copy of a fixture, with only the crate's commands registered;
-  - `json` takes the MCP path;
-  - `contract` checks each command:
-    - clap's `debug_assert` with the global flags;
-    - an input schema whose root is an object;
-    - its first example parsed from the command line and from JSON, with only the arguments
-      the example gives, to the same input, so clap and serde cannot disagree on a default;
-    - a valid path and MCP name.
-
-  Core uses the kit from `tests/` only: in its unit tests core would be compiled twice.
+- **The test kit** (`tinker_testkit`, a dev-only lib) registers the core built-ins and the
+  crate's commands. Both runners use a temporary copy of the inputs. `cli` runs the command
+  line after `tinker` from the one-line `cmd` file. Double quotes group words.
+  `json` runs the command at the given path with JSON input and renders its output as text.
+  The outcome replaces the temporary root in both streams with `[ROOT]` and lists file
+  paths in order with forward slashes. It records changed text in full and binary file sizes.
+- **The contract** checks clap's tree with its global flags and verifies each domain
+  command's schemas and MCP name. It parses the first example and deserializes its explicit
+  arguments with serde, then compares the results to check the defaults.
+- **Slow tests** wrap each case with `tinker_testkit::slow::trial`, then call
+  `tinker_testkit::slow::main` with the trials from the `tests/slow.rs` entry point. The
+  slow tier can also analyze a generator's output with tools such as `flutter analyze`.
 - **Snapshots** are named explicitly, since nextest runs every test in a process of its own
   (insta's automatic names restart in each); for the same reason a cache in a `OnceLock`
   saves nothing between tests.
@@ -211,3 +211,40 @@ and its dependencies again:
   is public. `cargo xtask lint-fixtures` refuses a real home directory, e-mail address or
   token, a file over 256 KiB and a binary of an unlisted kind. Binary fixtures are small files
   in plain git; corpora are downloaded by checksum and never committed (D-021).
+
+A domain registers its fixture target and adds the test dependencies to its manifest.
+
+```toml
+[package]
+autotests = false
+
+[[test]]
+name = "fixtures"
+harness = false
+
+[dev-dependencies]
+tinker_testkit.workspace = true
+datatest-stable.workspace = true
+insta.workspace = true
+```
+
+The second datatest entry uses the crate's manifest to run the contract once as its own test.
+
+```rust
+// tests/fixtures.rs
+fn case(cmd: &std::path::Path) -> datatest_stable::Result<()> {
+    let outcome = tinker_testkit::cli(tinker_svg::register, cmd.parent().unwrap());
+    insta::assert_snapshot!(tinker_testkit::snapshot_name(cmd), outcome.to_string());
+    Ok(())
+}
+
+fn command_contract(_: &std::path::Path) -> datatest_stable::Result<()> {
+    tinker_testkit::contract(tinker_svg::register);
+    Ok(())
+}
+
+datatest_stable::harness! {
+    { test = case, root = "tests/fixtures", pattern = r"/cmd$" },
+    { test = command_contract, root = ".", pattern = r"^Cargo\.toml$" },
+}
+```

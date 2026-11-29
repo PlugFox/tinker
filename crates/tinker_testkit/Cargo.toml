@@ -1,0 +1,28 @@
+[package]
+name = "tinker_testkit"
+description = "Fixture, command contract, and slow test helpers for tinker crates."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.tinker]
+layer = "lib"
+dev-only = true
+
+[dependencies]
+libtest-mimic.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tinker_core = { path = "../tinker_core" }
+
+[dev-dependencies]
+clap.workspace = true
+insta.workspace = true
+schemars.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

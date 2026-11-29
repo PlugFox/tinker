@@ -3,6 +3,7 @@
 use std::io::Write;
 
 use clap::FromArgMatches;
+use clap::parser::ValueSource;
 use schemars::{JsonSchema, schema_for};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -96,6 +97,13 @@ pub trait DynCommand: Send + Sync {
 
     fn input_schema(&self) -> Value;
     fn output_schema(&self) -> Value;
+
+    /// Compare the typed clap input with serde's input built from the explicit arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a decoding error or the names of fields whose defaults differ.
+    fn check_defaults(&self, matches: &clap::ArgMatches) -> Result<(), String>;
 }
 
 impl<C: Command> DynCommand for C {
@@ -135,6 +143,54 @@ impl<C: Command> DynCommand for C {
 
     fn output_schema(&self) -> Value {
         schema_for!(C::Output).to_value()
+    }
+
+    fn check_defaults(&self, matches: &clap::ArgMatches) -> Result<(), String> {
+        let clap_input = C::Input::from_arg_matches(matches).map_err(|error| error.to_string())?;
+        let clap_json = serde_json::to_value(&clap_input)
+            .map_err(|error| format!("could not serialize clap input: {error}"))?;
+        // Serde's representation preserves the typed values, including arrays and flags.
+        // Only the arguments declared by the command are fields of its input.
+        let parser = self.augment(clap::Command::new(
+            C::META.path.last().copied().unwrap_or("input"),
+        ));
+        let explicit = parser
+            .get_arguments()
+            .map(|arg| arg.get_id().as_str())
+            .filter(|id| matches.value_source(id) == Some(ValueSource::CommandLine))
+            .map(|id| {
+                clap_json
+                    .get(id)
+                    .cloned()
+                    .map(|value| (id.to_owned(), value))
+                    .ok_or_else(|| {
+                        format!("clap argument {id:?} has no corresponding serialized input field")
+                    })
+            })
+            .collect::<Result<serde_json::Map<_, _>, _>>()?;
+        let serde_input: C::Input = serde_json::from_value(Value::Object(explicit))
+            .map_err(|error| format!("could not deserialize the explicit arguments: {error}"))?;
+        if clap_input == serde_input {
+            return Ok(());
+        }
+
+        let serde_json = serde_json::to_value(&serde_input)
+            .map_err(|error| format!("could not serialize serde input: {error}"))?;
+        let fields = [clap_json.as_object(), serde_json.as_object()]
+            .into_iter()
+            .flatten()
+            .flat_map(serde_json::Map::keys)
+            .filter(|&key| clap_json.get(key) != serde_json.get(key))
+            .map(String::as_str)
+            .collect::<std::collections::BTreeSet<_>>();
+        let names = fields.into_iter().collect::<Vec<_>>().join(", ");
+        if names.is_empty() {
+            Err(format!(
+                "clap and serde inputs differ: {clap_input:?} and {serde_input:?}"
+            ))
+        } else {
+            Err(format!("clap and serde inputs differ in fields: {names}"))
+        }
     }
 }
 

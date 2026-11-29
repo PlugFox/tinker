@@ -51,6 +51,12 @@ serde = { version = "1", features = ["derive"] }
 # Keep JSON key order the same in isolated and workspace builds.
 serde_json = { version = "1", features = ["preserve_order"] }
 
+# The fixture and slow test harnesses (D-021).
+datatest-stable = "0.3"
+insta = "1"
+libtest-mimic = "0.8"
+tinker_testkit = { path = "crates/tinker_testkit" }
+
 # The repository's tasks (xtask/, `cargo xtask`): the resolved graph of the dependency rules,
 # the fixture lint's patterns, the JSON of cargo-llvm-cov, the mutant registry and the
 # manifests, and temporary directories for their tests.

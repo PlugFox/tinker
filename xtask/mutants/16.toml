@@ -1,0 +1,25 @@
+# #16: the fixture harness, command contract, and slow test helpers.
+
+[[mutant]]
+name = "mutant_testkit_runs_in_place"
+breaks = "a case runs in its original folder"
+package = "tinker_testkit"
+test = "a_case_runs_in_a_copy_of_its_folder"
+
+[[mutant]]
+name = "mutant_testkit_root_shown"
+breaks = "the temporary directory remains in the outcome"
+package = "tinker_testkit"
+test = "the_temporary_root_is_replaced_in_the_outcome"
+
+[[mutant]]
+name = "mutant_testkit_defaults_unchecked"
+breaks = "the contract does not compare clap and serde defaults"
+package = "tinker_testkit"
+test = "contract_refuses_a_default_clap_and_serde_disagree_on"
+
+[[mutant]]
+name = "mutant_testkit_missing_tool_passes"
+breaks = "a trial reports a missing tool as found"
+package = "tinker_testkit"
+test = "a_slow_trial_is_listed_as_ignored_and_fails_without_its_tool"

@@ -1,0 +1,13 @@
+---
+source: crates/tinker_testkit/tests/kit.rs
+expression: outcome.to_string()
+---
+exit: 0
+--- stdout
+wrote fixture files
+--- file binary.dat
+[binary: 2 bytes]
+--- file in.txt
+changed
+--- file out.txt
+created
