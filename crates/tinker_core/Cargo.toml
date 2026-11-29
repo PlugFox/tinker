@@ -16,6 +16,7 @@ layer = "core"
 [dependencies]
 blake3.workspace = true
 clap.workspace = true
+ctrlc.workspace = true
 dunce.workspace = true
 fluent-uri.workspace = true
 ignore.workspace = true

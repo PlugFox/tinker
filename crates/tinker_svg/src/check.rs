@@ -73,6 +73,7 @@ impl Command for SvgCheck {
     fn run(&self, ctx: &Ctx, input: Input) -> Result<Report, Error> {
         let mut report = Report::default();
         for path in ctx.walk(&input.paths, &["svg"])? {
+            ctx.execution().check()?;
             let file = ctx.resolve(&path, Access::Read)?;
             let display_path = ctx.relative(&path);
             let bytes = fs::read(&file)

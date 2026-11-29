@@ -91,13 +91,15 @@ and status. See [the command contract](../crates/tinker_core/src/command.rs).
 
 - the **workspace root** -- relative inputs resolve inside it. Explicit absolute reads may
   reach outside it. Writes and walks stay inside the resolved root. Output paths use `/`;
-- the **cache** -- results keyed by a content hash (blake3) of the inputs, the options and
-  the command's version, under `.tinker/cache/` at the workspace root (git-ignored) or a
-  directory the caller names; CI keeps it between runs with its cache action;
-- the **artifact directory** -- where generated files go, `.tinker/out/` by default; an
-  output names its artifacts by path;
-- **progress and cancellation** -- a long command reports progress and stops when asked
-  (the TUI's cancel key, an MCP cancellation, Ctrl-C);
+- the **cache** -- entries keyed by blake3 of file contents and paths, canonical options,
+  and the command's path and version. The git-ignored `.tinker/cache/` directory can be
+  overridden with `--cache-dir`. Cache entries are internal and written atomically.
+- the **artifact directory** -- `.tinker/out/` by default or `--artifact-dir`. A command
+  names proposed artifact changes by workspace-relative path.
+- **progress and cancellation** -- a command can check cancellation between units and
+  report progress through its invocation's context. Ctrl-C cancels the CLI command.
+  MCP uses the request's cancellation and progress token. A future TUI can supply its
+  own reporter and cancellation source.
 - a **walk** of the files under a path. It applies local ignore rules and the standard
   global Git excludes file, skips `.tinker/` at any depth, and sorts the results;
 - the **thread pools** (below);

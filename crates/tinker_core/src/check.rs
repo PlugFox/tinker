@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::ctx::within_root;
 use crate::imports::Imports;
 use crate::report::{Diagnostic, Location, Report, Severity};
-use crate::{Access, Command, Ctx, DynCommand, Effect, Error, Meta};
+use crate::{Access, Command, Ctx, DynCommand, Effect, Error, Meta, Progress};
 
 /// The workspace-relative paths selected for a check, or the root when empty.
 #[derive(Args, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
@@ -85,15 +85,17 @@ impl Command for CheckAll {
         let count = checkers.len().saturating_sub(usize::from(cfg!(
             mutant = "mutant_check_skips_the_last_checker"
         )));
-        for checker in checkers.iter().take(count) {
+        for (index, checker) in checkers.iter().take(count).enumerate() {
+            ctx.execution().check()?;
+            let name = checker.meta().path.join(" ");
             match checker.run_check(ctx, &scope) {
                 Ok(checked) => report.diagnostics.extend(checked.diagnostics),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(error) => {
                     // Mutant (`mutant_check_stops_at_a_failure`): return the first error.
                     if cfg!(mutant = "mutant_check_stops_at_a_failure") {
                         return Err(error);
                     }
-                    let name = checker.meta().path.join(" ");
                     report.diagnostics.push(Diagnostic {
                         location: Location::File {
                             path: ".".into(),
@@ -107,7 +109,13 @@ impl Command for CheckAll {
                     });
                 }
             }
+            ctx.execution().report(Progress {
+                completed: (index + 1) as u64,
+                total: Some(count as u64),
+                message: &name,
+            });
         }
+        ctx.execution().check()?;
         report.sort();
         Ok(report)
     }
@@ -150,7 +158,10 @@ mod tests {
 
     use super::{Check, Scope};
     use crate::report::{Diagnostic, Location, Report, Severity};
-    use crate::{Command, Ctx, Effect, Error, Exit, GROUPS, Meta, Registry, Status, builtin, cli};
+    use crate::{
+        Cancellation, Command, Ctx, Effect, Error, Execution, Exit, GROUPS, Meta, Registry, Status,
+        builtin, cli,
+    };
 
     type Calls = Arc<Mutex<Vec<(usize, Vec<PathBuf>, bool)>>>;
 
@@ -243,6 +254,58 @@ mod tests {
             fail: false,
         });
         registry
+    }
+
+    #[test]
+    fn cancelled_check_stops_before_the_next_unit() {
+        let calls = Calls::default();
+        let registry = fixture_registry(&calls, false);
+        let workspace = tempfile::tempdir().unwrap();
+        let cancel = Cancellation::default();
+        let stop = cancel.clone();
+        let execution = Execution::default()
+            .with_cancellation(move || cancel.is_cancelled())
+            .with_progress(move |_| stop.cancel());
+        let ctx = registry
+            .context(workspace.path())
+            .unwrap()
+            .with_execution(execution);
+        let result = registry.get(&["check"]).unwrap().run_json(&ctx, json!({}));
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(calls.lock().unwrap().len(), 1);
+        assert_eq!(Error::Cancelled.to_string(), "command cancelled");
+    }
+
+    #[test]
+    fn check_reports_completed_units_in_order() {
+        let calls = Calls::default();
+        let registry = fixture_registry(&calls, false);
+        let workspace = tempfile::tempdir().unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let output = Arc::clone(&events);
+        let execution = Execution::default().with_progress(move |event| {
+            output
+                .lock()
+                .unwrap()
+                .push((event.completed, event.total, event.message.to_owned()));
+        });
+        let ctx = registry
+            .context(workspace.path())
+            .unwrap()
+            .with_execution(execution);
+        registry
+            .get(&["check"])
+            .unwrap()
+            .run_json(&ctx, json!({}))
+            .unwrap();
+        assert_eq!(
+            *events.lock().unwrap(),
+            [
+                (1, Some(3), "fixture-a".to_owned()),
+                (2, Some(3), "fixture-b".to_owned()),
+                (3, Some(3), "fixture-c".to_owned()),
+            ],
+        );
     }
 
     #[test]

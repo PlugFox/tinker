@@ -8,6 +8,7 @@ pub enum Error {
     Usage(String),
     MissingProgram { program: String, hint: String },
     Failed(String),
+    Cancelled,
 }
 
 impl Error {
@@ -20,7 +21,7 @@ impl Error {
                 Exit::Failure
             }
             Self::MissingProgram { .. } => Exit::MissingProgram,
-            Self::Failed(_) => Exit::Failure,
+            Self::Failed(_) | Self::Cancelled => Exit::Failure,
         }
     }
 }
@@ -29,6 +30,7 @@ impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Usage(message) | Self::Failed(message) => f.write_str(message),
+            Self::Cancelled => f.write_str("command cancelled"),
             Self::MissingProgram { program, hint } => {
                 write!(f, "missing external program `{program}`: {hint}")
             }

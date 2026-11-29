@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::check::DynCheck;
 use crate::config::{ConfigTree, ProjectConfig, SectionPath};
-use crate::{ConfigSection, Error, Found, Meta, Program, program};
+use crate::{ConfigSection, Error, Execution, Found, Meta, Program, program};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
@@ -25,6 +25,9 @@ pub struct Ctx {
     program_path: Option<OsString>,
     config_declarations: Arc<ConfigTree>,
     config: Arc<ProjectConfig>,
+    execution: Execution,
+    pub(crate) cache_dir: PathBuf,
+    pub(crate) artifact_dir: PathBuf,
 }
 
 impl Ctx {
@@ -60,6 +63,9 @@ impl Ctx {
             program_path,
             config_declarations: Arc::default(),
             config: Arc::default(),
+            execution: Execution::default(),
+            cache_dir: PathBuf::from(".tinker/cache"),
+            artifact_dir: PathBuf::from(".tinker/out"),
         })
     }
 
@@ -115,6 +121,17 @@ impl Ctx {
     #[must_use]
     pub fn root(&self) -> &Path {
         &self.root
+    }
+
+    #[must_use]
+    pub fn with_execution(mut self, execution: Execution) -> Self {
+        self.execution = execution;
+        self
+    }
+
+    #[must_use]
+    pub fn execution(&self) -> &Execution {
+        &self.execution
     }
 
     #[must_use]

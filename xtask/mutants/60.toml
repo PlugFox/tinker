@@ -1,0 +1,43 @@
+# #60: execution signals, content-addressed cache, and artifact paths.
+
+[[mutant]]
+name = "mutant_cache_never_hits"
+breaks = "a saved value is missed even with identical inputs"
+package = "tinker_core"
+test = "storage::tests::identical_inputs_find_persisted_values"
+
+[[mutant]]
+name = "mutant_cache_ignores_contents"
+breaks = "rewriting a source file leaves its cache key intact"
+package = "tinker_core"
+test = "storage::tests::changed_contents_options_and_versions_all_miss"
+
+[[mutant]]
+name = "mutant_cache_ignores_options"
+breaks = "different options reuse the old cached value"
+package = "tinker_core"
+test = "storage::tests::changed_contents_options_and_versions_all_miss"
+
+[[mutant]]
+name = "mutant_cache_ignores_version"
+breaks = "a command version bump reuses the old cached value"
+package = "tinker_core"
+test = "storage::tests::changed_contents_options_and_versions_all_miss"
+
+[[mutant]]
+name = "mutant_storage_child_escapes"
+breaks = "an artifact name can leave the artifact directory"
+package = "tinker_core"
+test = "storage::tests::artifact_names_are_workspace_relative_and_cannot_escape"
+
+[[mutant]]
+name = "mutant_execution_ignores_cancellation"
+breaks = "execution continues after cancellation"
+package = "tinker_core"
+test = "check::tests::cancelled_check_stops_before_the_next_unit"
+
+[[mutant]]
+name = "mutant_execution_drops_progress"
+breaks = "the MCP caller never receives its progress notification"
+package = "tinker_mcp"
+test = "stdio_progress_uses_the_callers_token"

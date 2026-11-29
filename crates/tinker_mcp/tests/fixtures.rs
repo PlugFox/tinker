@@ -11,7 +11,9 @@ use libtest_mimic::{Arguments, Trial};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tinker_core::{Change, Changes, Command, Ctx, Effect, Error, GROUPS, Meta, Registry, Render};
+use tinker_core::{
+    Change, Changes, Command, Ctx, Effect, Error, GROUPS, Meta, Progress, Registry, Render,
+};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command as Process};
 
@@ -44,6 +46,10 @@ fn main() {
             trial(
                 "stdio_keeps_command_stdout_out_of_the_protocol",
                 stdio_keeps_command_stdout_out_of_the_protocol(),
+            ),
+            trial(
+                "stdio_progress_uses_the_callers_token",
+                stdio_progress_uses_the_callers_token(),
             ),
         ],
     )
@@ -284,6 +290,41 @@ async fn stdio_keeps_command_stdout_out_of_the_protocol() {
     assert!(stderr.lines().any(|line| line == STDOUT_LINE), "{stderr}");
 }
 
+async fn stdio_progress_uses_the_callers_token() {
+    let workspace = tempfile::tempdir().unwrap();
+    let mut client = Client::start(workspace.path()).await;
+    client
+        .send(json!({
+            "jsonrpc": "2.0",
+            "id": 19,
+            "method": "tools/call",
+            "params": {
+                "name": "svg_fixture-read",
+                "arguments": {"options": {"message": "progress"}},
+                "_meta": {"progressToken": "fixture progress"},
+            },
+        }))
+        .await;
+    let first = client.output.next_line().await.unwrap().unwrap();
+    let event: Value = serde_json::from_str(&first).unwrap();
+    assert_eq!(
+        event,
+        json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/progress",
+            "params": {
+                "progressToken": "fixture progress", "progress": 1.0, "total": 2.0,
+                "message": "read the message",
+            },
+        })
+    );
+    let second = client.output.next_line().await.unwrap().unwrap();
+    let response: Value = serde_json::from_str(&second).unwrap();
+    assert_eq!(response["id"], 19);
+    assert_eq!(response["result"]["isError"], false);
+    client.finish().await;
+}
+
 fn registry() -> Registry {
     let mut registry = Registry::new(GROUPS);
     registry.add(Reader {
@@ -339,7 +380,12 @@ impl Command for Reader {
 
     const META: Meta = meta(&["svg", "fixture-read"], "Read a synthetic message");
 
-    fn run(&self, _: &Ctx, input: ReadInput) -> Result<Listing, Error> {
+    fn run(&self, ctx: &Ctx, input: ReadInput) -> Result<Listing, Error> {
+        ctx.execution().report(Progress {
+            completed: 1,
+            total: Some(2),
+            message: "read the message",
+        });
         println!("{STDOUT_LINE}");
         let thread = if thread::current().id() == self.runtime_thread {
             "runtime"

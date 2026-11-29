@@ -2,7 +2,7 @@
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -10,12 +10,14 @@ use clap::error::ErrorKind;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgMatches, Command, value_parser};
 
-use crate::{Ctx, DynCommand, Error, Exit, Group, Registry, changes};
+use crate::{Cancellation, Ctx, DynCommand, Error, Execution, Exit, Group, Registry, changes};
 
 const CONFIG: &str = "config";
 const DRY_RUN: &str = "dry-run";
 const FORMAT: &str = "format";
 const ROOT: &str = "root";
+const CACHE_DIR: &str = "cache-dir";
+const ARTIFACT_DIR: &str = "artifact-dir";
 
 #[must_use]
 pub fn command(registry: &Registry) -> Command {
@@ -50,7 +52,15 @@ pub fn command(registry: &Registry) -> Command {
                 .value_name("DIR")
                 .value_parser(value_parser!(PathBuf))
                 .help("Workspace root (defaults to the current directory)"),
-        );
+        )
+        .arg(storage_dir(
+            CACHE_DIR,
+            "Cache directory (defaults to .tinker/cache)",
+        ))
+        .arg(storage_dir(
+            ARTIFACT_DIR,
+            "Artifact directory (defaults to .tinker/out)",
+        ));
     // Mutant (`mutant_cli_format_flag_twice`): add the global format flag twice.
     if cfg!(mutant = "mutant_cli_format_flag_twice") {
         root = root.arg(format);
@@ -58,6 +68,15 @@ pub fn command(registry: &Registry) -> Command {
     registry.iter().fold(root, |tree, command| {
         add(tree, command.meta().path, 0, command, registry.groups())
     })
+}
+
+fn storage_dir(name: &'static str, help: &'static str) -> Arg {
+    Arg::new(name)
+        .long(name)
+        .global(true)
+        .value_name("DIR")
+        .value_parser(value_parser!(PathBuf))
+        .help(help)
 }
 
 fn group(name: &'static str, about: &'static str) -> Command {
@@ -197,6 +216,17 @@ pub fn config_file(matches: &ArgMatches) -> Option<&Path> {
     matches.get_one::<PathBuf>(CONFIG).map(PathBuf::as_path)
 }
 
+/// Read the caller's optional storage directories.
+#[must_use]
+pub fn frontend_storage(matches: &ArgMatches) -> (Option<&Path>, Option<&Path>) {
+    (
+        matches.get_one::<PathBuf>(CACHE_DIR).map(PathBuf::as_path),
+        matches
+            .get_one::<PathBuf>(ARTIFACT_DIR)
+            .map(PathBuf::as_path),
+    )
+}
+
 fn dispatch(
     registry: &Registry,
     mut matches: &ArgMatches,
@@ -221,12 +251,16 @@ fn dispatch(
         registry.get(&path)
     }
     .ok_or_else(|| Error::Usage(format!("unknown command {:?}", path.join(" "))))?;
+    let (cache, artifacts) = frontend_storage(matches);
     let ctx = context(
         workspace_root(matches),
         config_file(matches),
         command.loads_config(),
-    )?;
+    )?
+    .with_storage(cache, artifacts)?;
+    ctx.execution().check()?;
     let output = command.run_matches(&ctx, matches)?;
+    ctx.execution().check()?;
 
     let format = matches.get_one::<String>(FORMAT).map(String::as_str);
     let report = if matches!(format, Some("sarif" | "github")) {
@@ -297,11 +331,46 @@ fn print_error(error: &Error, stderr: &mut dyn Write) -> Exit {
     reason = "the binary passes its registry to the CLI entry point"
 )]
 pub fn main(registry: Registry) -> ExitCode {
-    run(
-        &registry,
-        std::env::args_os(),
+    let matches = command(&registry).get_matches();
+    main_matches(&registry, &matches)
+}
+
+/// Execute parsed CLI arguments with process-level Ctrl-C and terminal progress.
+pub fn main_matches(registry: &Registry, matches: &ArgMatches) -> ExitCode {
+    let cancellation = Cancellation::default();
+    let signal = cancellation.clone();
+    if let Err(error) = ctrlc::set_handler(move || signal.cancel()) {
+        return print_error(
+            &Error::Failed(format!("could not install Ctrl-C handler: {error}")),
+            &mut io::stderr(),
+        )
+        .into();
+    }
+    let mut execution = Execution::default().with_cancellation(move || cancellation.is_cancelled());
+    if io::stderr().is_terminal() {
+        execution = execution.with_progress(|progress| {
+            let _ = match progress.total {
+                Some(total) => writeln!(
+                    io::stderr(),
+                    "{}/{} {}",
+                    progress.completed,
+                    total,
+                    progress.message
+                ),
+                None => writeln!(io::stderr(), "{} {}", progress.completed, progress.message),
+            };
+        });
+    }
+    run_matches_with_context(
+        registry,
+        matches,
         &mut io::stdout().lock(),
-        &mut io::stderr().lock(),
+        &mut io::stderr(),
+        |root, config, load| {
+            registry
+                .cli_context(root, config, load)
+                .map(|ctx| ctx.with_execution(execution))
+        },
     )
     .into()
 }

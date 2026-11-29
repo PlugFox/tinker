@@ -9,7 +9,7 @@ use std::path::Path;
 
 use filedescriptor::{FileDescriptor, StdioDescriptor};
 use rmcp::ServiceExt;
-use tinker_core::{Error, Registry};
+use tinker_core::{Ctx, Error, Registry};
 
 use server::Server;
 
@@ -35,6 +35,16 @@ pub fn serve_stdio_with_config(
     root: &Path,
     config: Option<&Path>,
 ) -> Result<(), Error> {
+    let context = registry.context_with_config(root, config)?;
+    serve_stdio_with_context(registry, context)
+}
+
+/// Serve the registry with a workspace context initialized by the process entry point.
+///
+/// # Errors
+///
+/// Returns an error if tool registration, stdio setup or serving the MCP connection fails.
+pub fn serve_stdio_with_context(registry: Registry, context: Ctx) -> Result<(), Error> {
     let stderr = std::io::stderr();
     // Mutant (`mutant_mcp_stdout_not_redirected`): leave ordinary stdout on the transport pipe.
     let stdout = if cfg!(mutant = "mutant_mcp_stdout_not_redirected") {
@@ -47,7 +57,7 @@ pub fn serve_stdio_with_config(
         .as_file()
         .map_err(|error| Error::Failed(format!("could not open the MCP output stream: {error}")))?;
     drop(stdout);
-    let server = Server::new(registry, root, config)?;
+    let server = Server::new(registry, context)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
         .build()

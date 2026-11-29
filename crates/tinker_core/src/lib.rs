@@ -15,6 +15,7 @@ pub mod config;
 pub mod ctx;
 mod doctor;
 pub mod error;
+mod execution;
 mod fingerprint;
 pub mod groups;
 mod imports;
@@ -22,6 +23,7 @@ pub mod path;
 pub mod program;
 pub mod registry;
 pub mod report;
+mod storage;
 mod walk;
 
 pub use changes::{Applied, Change, Changes, TextEdit};
@@ -30,11 +32,13 @@ pub use command::{Command, DynCommand, DynOutput, Effect, Meta, Render};
 pub use config::{CommandConfig, ConfigSection};
 pub use ctx::{Access, Ctx};
 pub use error::{Error, Exit, Status};
+pub use execution::{Cancellation, Execution, Progress};
 pub use fingerprint::Fingerprints;
 pub use groups::{GROUPS, Group};
 pub use program::{Found, Program};
 pub use registry::Registry;
 pub use report::{Diagnostic, Location, Position, Report, Severity, Span};
+pub use storage::CacheKey;
 
 #[cfg(test)]
 mod test_support;

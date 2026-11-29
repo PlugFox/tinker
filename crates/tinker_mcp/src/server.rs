@@ -1,25 +1,24 @@
 //! The MCP tools and their calls over the shared tinker registry.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
 use std::sync::Arc;
 
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
-    ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
-    ToolAnnotations,
+    ListToolsResult, MetaObject, PaginatedRequestParams, ProgressNotificationParam,
+    ServerCapabilities, ServerConfig, Tool, ToolAnnotations,
 };
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 use serde_json::{Map, Value, json};
-use tinker_core::{Ctx, Effect, Error, Registry, changes, path};
+use tinker_core::{Ctx, Effect, Error, Execution, Registry, changes, path};
 
 use crate::schema::{APPLY, input_schema, output_schema};
 
 #[derive(Debug)]
 pub(crate) struct Server {
     registry: Arc<Registry>,
-    context: Arc<Ctx>,
+    context: Ctx,
     tools: Vec<RegisteredTool>,
 }
 
@@ -34,12 +33,7 @@ struct RegisteredTool {
 const TOOLSET: &str = "io.github.plugfox.tinker/toolset";
 
 impl Server {
-    pub(crate) fn new(
-        registry: Registry,
-        root: &Path,
-        config: Option<&Path>,
-    ) -> Result<Self, Error> {
-        let context = Arc::new(registry.context_with_config(root, config)?);
+    pub(crate) fn new(registry: Registry, context: Ctx) -> Result<Self, Error> {
         let tools = registry
             .iter()
             .map(|command| {
@@ -121,7 +115,7 @@ impl ServerHandler for Server {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let RegisteredTool {
             path,
@@ -132,7 +126,7 @@ impl ServerHandler for Server {
             ErrorData::invalid_params(format!("unknown tool {:?}", request.name), None)
         })?;
         let registry = Arc::clone(&self.registry);
-        let context = Arc::clone(&self.context);
+        let context = self.context.clone().with_execution(execution(context));
         let result = tokio::task::spawn_blocking(move || {
             let invoke = || {
                 execute(
@@ -159,6 +153,26 @@ impl ServerHandler for Server {
     }
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "MCP represents progress counters as protocol numbers"
+)]
+fn execution(context: RequestContext<RoleServer>) -> Execution {
+    let mut execution = Execution::default().with_cancellation(move || context.ct.is_cancelled());
+    if let Some(token) = context.meta.get_progress_token() {
+        let runtime = tokio::runtime::Handle::current();
+        let peer = context.peer;
+        execution = execution.with_progress(move |progress| {
+            let mut notification =
+                ProgressNotificationParam::new(token.clone(), progress.completed as f64)
+                    .with_message(progress.message);
+            notification.total = progress.total.map(|total| total as f64);
+            let _ = runtime.block_on(peer.notify_progress(notification));
+        });
+    }
+    execution
+}
+
 fn execute(
     registry: &Registry,
     context: &Ctx,
@@ -167,11 +181,13 @@ fn execute(
     wrapped: bool,
     mut args: Map<String, Value>,
 ) -> Result<CallToolResult, Error> {
+    context.execution().check()?;
     let apply = writes && apply_arg(&mut args)?;
     let command = registry
         .get(path)
         .ok_or_else(|| Error::Failed(format!("command {} disappeared", path.join(" "))))?;
     let output = command.run_json(context, Value::Object(args))?;
+    context.execution().check()?;
     let value = output.json()?;
     let value = if wrapped {
         json!({"result": value})

@@ -61,6 +61,7 @@ tokio = { version = "1", default-features = false }
 
 # The workspace context resolves paths, walks files and previews changes.
 blake3 = { version = "1.8", features = ["pure"] }
+ctrlc = "3.5"
 dunce = "1"
 fluent-uri = "0.4"
 ignore = "0.4"

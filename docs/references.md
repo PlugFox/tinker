@@ -28,6 +28,7 @@ How a project may be used:
 | tempfile | MIT OR Apache-2.0 | depend | same-directory temporary files for atomic writes and output capture for program probes |
 | regex, semver | MIT OR Apache-2.0 | depend | parsing external program versions and testing known-good requirements |
 | blake3 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | depend | stable diagnostic fingerprints and content hashes, using its Rust implementation |
+| ctrlc | MIT OR Apache-2.0 | depend | cooperative Ctrl-C cancellation in the CLI |
 | fluent-uri | MIT | depend | percent-decoding and resolving SARIF artifact references |
 | insta | Apache-2.0 | depend (dev) | snapshot tests |
 | ratatui, ratatui-image | MIT | depend | the TUI and images in the terminal |
