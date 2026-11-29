@@ -43,7 +43,7 @@ impl Model {
         };
         let json_bytes = &original[chunks.json];
         let json = serde_json::from_slice(json_bytes).map_err(|error| invalid(&error))?;
-        let root = gltf::json::Root::from_slice(json_bytes).map_err(|error| invalid(&error))?;
+        let root = core_root(json_bytes, &json).map_err(|error| invalid(&error))?;
         let document = checked_document(root).map_err(|error| invalid(&error))?;
         let directory = Path::new(&name)
             .parent()
@@ -280,6 +280,51 @@ impl Model {
             "accessor extends beyond its buffer view or has an invalid stride".into(),
         ))
     }
+}
+
+fn core_root(bytes: &[u8], json: &Value) -> Result<gltf::json::Root, String> {
+    const EXTENSION: &str = "KHR_animation_pointer";
+    // Mutant (`mutant_gltf_pointer_rejected`): require core targets for pointer animation.
+    if cfg!(mutant = "mutant_gltf_pointer_rejected")
+        || !json["extensionsUsed"]
+            .as_array()
+            .is_some_and(|extensions| extensions.iter().any(|name| name == EXTENSION))
+    {
+        return gltf::json::Root::from_slice(bytes).map_err(|error| error.to_string());
+    }
+
+    // gltf-json 1.4 requires a node and a core path on each typed channel. The
+    // extension allows clients to skip those channels. Keep them in Model::json
+    // for reference analysis and the optional Khronos validation pass.
+    let mut projection = json.clone();
+    if let Some(animations) = projection
+        .get_mut("animations")
+        .and_then(Value::as_array_mut)
+    {
+        for (animation_index, animation) in animations.iter_mut().enumerate() {
+            let samplers = animation["samplers"].as_array().map_or(0, Vec::len);
+            if let Some(channels) = animation.get_mut("channels").and_then(Value::as_array_mut) {
+                for (channel_index, channel) in channels.iter().enumerate() {
+                    let target = &channel["target"];
+                    if target["path"] == "pointer"
+                        && (target.get("node").is_some()
+                            || !target["extensions"][EXTENSION]["pointer"]
+                                .as_str()
+                                .is_some_and(|pointer| pointer.starts_with('/'))
+                            || !channel["sampler"]
+                                .as_u64()
+                                .is_some_and(|index| index < samplers as u64))
+                    {
+                        return Err(format!(
+                            "animations[{animation_index}].channels[{channel_index}]: invalid {EXTENSION} target or sampler"
+                        ));
+                    }
+                }
+                channels.retain(|channel| channel["target"]["path"] != "pointer");
+            }
+        }
+    }
+    serde_json::from_value(projection).map_err(|error| error.to_string())
 }
 
 fn checked_document(root: gltf::json::Root) -> Result<Document, String> {
@@ -621,4 +666,47 @@ fn reject_draco_without_fallback(
 
 fn accessor_error(index: usize, error: impl std::fmt::Display) -> Error {
     Error::Failed(format!("accessor {index}: {error}"))
+}
+
+#[cfg(test)]
+mod pointer_tests {
+    use std::path::Path;
+
+    use serde_json::json;
+    use tinker_core::Ctx;
+
+    use super::Model;
+
+    #[test]
+    fn pointer_animation_loads_without_a_core_node_target() {
+        let temporary = tempfile::tempdir().unwrap();
+        let ctx = Ctx::new(temporary.path(), Vec::new()).unwrap();
+        let path = Path::new("animated.gltf");
+        let mut document = json!({
+            "asset": {"version": "2.0"},
+            "extensionsUsed": ["KHR_animation_pointer"],
+            "accessors": [
+                {"componentType": 5126, "count": 1, "type": "SCALAR", "min": [0], "max": [0]},
+                {"componentType": 5126, "count": 1, "type": "VEC4"}
+            ],
+            "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1]}}],
+            "animations": [{
+                "channels": [{"sampler": 0, "target": {"path": "pointer", "extensions": {
+                    "KHR_animation_pointer": {"pointer": "/materials/0/pbrMetallicRoughness/baseColorFactor"}
+                }}}],
+                "samplers": [{"input": 0, "output": 1}]
+            }]
+        });
+        let model = Model::parse(&ctx, path, serde_json::to_vec(&document).unwrap()).unwrap();
+        assert_eq!(model.json, document);
+        assert_eq!(model.document.animations().count(), 1);
+
+        document["animations"][0]["channels"][0]["sampler"] = json!(1);
+        let error = Model::parse(&ctx, path, serde_json::to_vec(&document).unwrap()).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("invalid KHR_animation_pointer target or sampler")
+        );
+    }
 }
