@@ -126,10 +126,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: shard 1/4, os: ubuntu-latest, args: --shard 1/4 }
-          - { name: shard 2/4, os: ubuntu-latest, args: --shard 2/4 }
-          - { name: shard 3/4, os: ubuntu-latest, args: --shard 3/4 }
-          - { name: shard 4/4, os: ubuntu-latest, args: --shard 4/4 }
+          - { name: shard 1/12, os: ubuntu-latest, args: --shard 1/12 }
+          - { name: shard 2/12, os: ubuntu-latest, args: --shard 2/12 }
+          - { name: shard 3/12, os: ubuntu-latest, args: --shard 3/12 }
+          - { name: shard 4/12, os: ubuntu-latest, args: --shard 4/12 }
+          - { name: shard 5/12, os: ubuntu-latest, args: --shard 5/12 }
+          - { name: shard 6/12, os: ubuntu-latest, args: --shard 6/12 }
+          - { name: shard 7/12, os: ubuntu-latest, args: --shard 7/12 }
+          - { name: shard 8/12, os: ubuntu-latest, args: --shard 8/12 }
+          - { name: shard 9/12, os: ubuntu-latest, args: --shard 9/12 }
+          - { name: shard 10/12, os: ubuntu-latest, args: --shard 10/12 }
+          - { name: shard 11/12, os: ubuntu-latest, args: --shard 11/12 }
+          - { name: shard 12/12, os: ubuntu-latest, args: --shard 12/12 }
           - { name: windows, os: windows-latest, args: --platform-only }
           - { name: macos, os: macos-latest, args: --platform-only }
     runs-on: ${{ matrix.os }}
