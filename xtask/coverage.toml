@@ -1,5 +1,21 @@
 # Line-coverage floors of the pre-release gate (D-023), in percent of lines, per crate:
 # `cargo xtask coverage <JSON> --check` fails a crate below its floor. A floor is set once a gate
 # has measured its crate, and raised deliberately; it is never lowered to make a gate pass.
+# Initial Linux measurements: https://github.com/PlugFox/tinker/actions/runs/46328721262/job/141553497363
+# xtask measured 76.1% with cargo-llvm-cov on macOS before the workspace report included it.
 
 [floors]
+tinker = 0
+tinker_action = 60
+tinker_core = 85
+tinker_coverage = 85
+tinker_gltf = 80
+tinker_image = 80
+tinker_l10n = 80
+tinker_lint = 75
+tinker_mcp = 80
+tinker_shader = 80
+tinker_svg = 80
+tinker_syntax = 75
+tinker_testkit = 85
+xtask = 70
