@@ -2,9 +2,9 @@
 
 use std::fmt::Write as _;
 
-use harfrust::{Buffer, Direction, Font, ShapeOptions, ShaperFont, shape};
+use harfrust::{Buffer, Direction, Font, GlyphId, ShapeOptions, ShaperFont, shape};
+use read_fonts::model::glyph::outline::{DrawMemory, DrawOptions, PathSink};
 use tinker_core::Error;
-use ttf_parser::{Face, GlyphId, OutlineBuilder};
 use unicode_bidi::BidiInfo;
 
 const FONT: &[u8] = include_bytes!("../../assets/DejaVuSans.ttf");
@@ -12,18 +12,20 @@ const FONT_SIZE: f64 = 11.0;
 const PADDING: u32 = 12;
 
 pub(super) fn badge(label: &str, value: &str, color: &str) -> Result<(String, u32), Error> {
-    let face = Face::parse(FONT, 0)
-        .map_err(|error| Error::Failed(format!("invalid embedded badge font: {error}")))?;
     let font =
         Font::new(FONT, 0).ok_or_else(|| Error::Failed("invalid embedded badge font".into()))?;
     let shaper = ShaperFont::new(&font);
-    let scale = FONT_SIZE / f64::from(face.units_per_em());
+    let scale = FONT_SIZE / f64::from(font.units_per_em());
+    let line = font
+        .metrics()
+        .hhea_line
+        .ok_or_else(|| Error::Failed("missing line metrics in the embedded badge font".into()))?;
     let baseline = f64::midpoint(
         f64::from(super::HEIGHT),
-        (f64::from(face.ascender()) + f64::from(face.descender())) * scale,
+        f64::from(line.ascender.to_f32() + line.descender.to_f32()) * scale,
     );
-    let left = Text::new(&face, &shaper, label, scale)?;
-    let right = Text::new(&face, &shaper, value, scale)?;
+    let left = Text::new(&font, &shaper, label, scale)?;
+    let right = Text::new(&font, &shaper, value, scale)?;
     let lw = left.width;
     let rw = right.width;
     let width = lw + rw;
@@ -59,7 +61,7 @@ struct Text {
 
 impl Text {
     fn new(
-        face: &Face<'_>,
+        font: &Font,
         shaper: &ShaperFont<'_, '_>,
         string: &str,
         scale: f64,
@@ -80,6 +82,8 @@ impl Text {
         let mut cursor = 0.0;
         let mut x_min = 0.0_f64;
         let mut x_max = 0.0_f64;
+        let outlines = font.outline_glyphs();
+        let draw_options = DrawOptions::new();
         for run in runs {
             let direction = if levels[run.start].is_rtl() {
                 Direction::RightToLeft
@@ -108,16 +112,24 @@ impl Text {
                         ch.map_or_else(|| "a glyph".into(), |character| format!("{character:?}"))
                     )));
                 }
-                let glyph = GlyphId(u16::try_from(info.glyph_id).unwrap());
+                let glyph = GlyphId::new(info.glyph_id);
                 let x = cursor + f64::from(position.x_offset);
                 let mut outline = Outline {
                     path: &mut path,
                     x,
                     y: f64::from(position.y_offset),
                 };
-                if let Some(bounds) = face.outline_glyph(glyph, &mut outline) {
-                    x_min = x_min.min(x + f64::from(bounds.x_min));
-                    x_max = x_max.max(x + f64::from(bounds.x_max));
+                if let Some(contour) = outlines.get(glyph) {
+                    contour
+                        .draw(&draw_options, DrawMemory::Scratch, &mut outline)
+                        .map_err(|error| {
+                            Error::Failed(format!("could not draw a badge glyph: {error}"))
+                        })?;
+                    if let Some(bounds) = shaper.glyph_extents(glyph) {
+                        let left = x + f64::from(bounds.x_bearing);
+                        x_min = x_min.min(left);
+                        x_max = x_max.max(left + f64::from(bounds.width));
+                    }
                 }
                 cursor += f64::from(position.x_advance);
             }
@@ -167,7 +179,7 @@ impl Outline<'_> {
     }
 }
 
-impl OutlineBuilder for Outline<'_> {
+impl PathSink for Outline<'_> {
     fn move_to(&mut self, x: f32, y: f32) {
         self.draw('M', &[(x, y)]);
     }
