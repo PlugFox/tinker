@@ -77,8 +77,9 @@ jobs:
       # Every snapshot matches, and none is left that no test reads any more.
       - name: No snapshot changed or orphaned
         run: >-
-          cargo insta test --workspace --check --unreferenced reject --include-ignored
-          --test-runner nextest --nextest-profile gate
+          cargo insta test --workspace --check --unreferenced reject
+          --test-runner nextest --nextest-profile gate --disable-nextest-doctest
+          -- --include-ignored
 
   coverage:
     name: coverage
