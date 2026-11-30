@@ -335,17 +335,18 @@ fn reject_unrendered(node: Node<'_, '_>) -> Result<(), Failure> {
         let unsupported = |value: &str| {
             (value.trim().eq_ignore_ascii_case(special)) == (property == "stroke-linejoin")
         };
+        let unsupported_style = |style: &str| {
+            style
+                .split([';', '{', '}'])
+                .filter_map(|declaration| declaration.split_once(':'))
+                .any(|(key, value)| {
+                    key.trim().eq_ignore_ascii_case(property)
+                        && unsupported(value.split('!').next().unwrap_or_default())
+                })
+        };
         if node.attribute(property).is_some_and(unsupported)
-            || node.attribute("style").is_some_and(|style| {
-                style
-                    .split(';')
-                    .filter_map(|declaration| declaration.split_once(':'))
-                    .any(|(key, value)| {
-                        key.trim().eq_ignore_ascii_case(property)
-                            && unsupported(value.split('!').next().unwrap_or_default())
-                    })
-            })
-            || name == "style" && node.text().is_some_and(|style| style.contains(property))
+            || node.attribute("style").is_some_and(unsupported_style)
+            || name == "style" && node.text().is_some_and(unsupported_style)
         {
             return Err(Failure::unsupported(property));
         }

@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="80" viewBox="-4 2 64 64" preserveAspectRatio="xMaxYMid meet">
+  <style>.soft-join { stroke-linejoin: round }</style>
   <g fill="none" stroke="#345" stroke-width="3">
     <path d="M2 9H17" stroke-linecap="round"/>
     <path d="M24 9H33" stroke-linecap="square"/>
-    <path d="M3 28L10 19L17 28" stroke-linejoin="round"/>
+    <path d="M3 28L10 19L17 28" class="soft-join"/>
     <path d="M21 27L28 17L35 27" stroke-linejoin="miter" stroke-miterlimit="2"/>
     <path d="M38 27L45 17L52 27" stroke-linejoin="miter" stroke-miterlimit="1"/>
     <path d="M3 36H50" stroke-dasharray="5 3 2" stroke-dashoffset="2"/>
