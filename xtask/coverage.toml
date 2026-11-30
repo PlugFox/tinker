@@ -3,9 +3,10 @@
 # has measured its crate, and raised deliberately; it is never lowered to make a gate pass.
 # Initial Linux measurements: https://github.com/PlugFox/tinker/actions/runs/46328721262/job/141553497363
 # xtask measured 76.1% with cargo-llvm-cov on macOS before the workspace report included it.
+# The binary version smoke test reached 31 of 46 lines in tinker on macOS.
 
 [floors]
-tinker = 0
+tinker = 60
 tinker_action = 60
 tinker_core = 85
 tinker_coverage = 85

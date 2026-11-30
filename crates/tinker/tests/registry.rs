@@ -1,6 +1,7 @@
 //! Check the actual registrations of the binary, including those behind enabled features.
 
 use std::collections::BTreeSet;
+use std::process::Command;
 
 use tinker_core::{cli, path::mcp_name};
 
@@ -10,6 +11,20 @@ use tinker_core::{cli, path::mcp_name};
     reason = "reuse the binary's registry without calling its main function"
 )]
 mod binary;
+
+#[test]
+fn the_built_binary_reports_its_version() {
+    let output = Command::new(env!("CARGO_BIN_EXE_tinker"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    assert_eq!(
+        std::str::from_utf8(&output.stdout).unwrap().trim_end(),
+        concat!("tinker ", env!("CARGO_PKG_VERSION"))
+    );
+}
 
 #[test]
 fn the_registry_of_the_binary_is_valid() {
