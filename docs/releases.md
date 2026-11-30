@@ -2,10 +2,16 @@
 
 A release starts with a closed milestone and a green pre-release gate (D-023). Set the
 workspace version in [Cargo.toml](../Cargo.toml) and update the lockfile in the release
-commit. A matching `vX.Y.Z` tag triggers the [release workflow](../.github/workflows/release.yml).
+commit. Push the candidate branch and dispatch `gh workflow run gate.yml --ref BRANCH`.
+Use the run ID returned by GitHub with `gh run watch RUN_ID --exit-status`. Verify that
+`gh run view RUN_ID --json headSha --jq .headSha` returns the candidate commit's full SHA
+before tagging that commit. Rerun the gate if the candidate changes.
+
+A matching `vX.Y.Z` tag triggers the [release workflow](../.github/workflows/release.yml).
 It calls the gate on the tagged commit before planning or building the release. When the
 gate and all builds finish successfully, the workflow uploads the archives to the GitHub
-Release for that tag.
+Release for that tag. `dist plan --tag vX.Y.Z` validates the version and shows the planned
+artifacts before the tag exists.
 
 [dist](../dist-workspace.toml) builds the default features of `tinker` on native runners.
 Linux uses statically linked musl so one archive per architecture works across Linux
