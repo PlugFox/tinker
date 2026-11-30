@@ -54,7 +54,7 @@ jobs:
         run: cargo test --workspace --doc --locked
       # A card builds the binary with its own domain alone; this proves every domain does.
       - name: Every feature of the binary builds alone
-        run: cargo hack check --package tinker --each-feature --no-dev-deps --locked
+        run: cargo hack check --package tinker --bin tinker --each-feature --locked
 
   snapshots:
     name: snapshots
