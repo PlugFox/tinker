@@ -10,7 +10,7 @@ fn case(cmd: &Path) -> datatest_stable::Result<()> {
     let is_check = case_dir
         .parent()
         .and_then(Path::file_name)
-        .is_some_and(|name| name == "svg-check");
+        .is_some_and(|name| matches!(name.to_str(), Some("svg-check" | "svg-outline")));
     if !(outcome.exit == Exit::Success || is_check && outcome.exit == Exit::Findings) {
         return Err(format!("{}: {outcome}", cmd.display()).into());
     }

@@ -1,6 +1,6 @@
 [package]
 name = "tinker_svg"
-description = "SVG checks and a Flutter CustomPainter generator."
+description = "SVG checks, glyph outlines, badges and a Flutter CustomPainter generator."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,14 +14,18 @@ layer = "domain"
 
 [dependencies]
 clap.workspace = true
+globset.workspace = true
 harfrust = "=0.16.1"
+i_overlay = { version = "4.5.2", default-features = false }
 image-webp = "0.2.4"
+kurbo.workspace = true
 read-fonts = "0.47"
 resvg = { version = "0.50", default-features = false }
 roxmltree.workspace = true
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+svgtypes = "0.16"
 tinker_core = { path = "../tinker_core" }
 unicode-bidi = "0.3"
 usvg.workspace = true

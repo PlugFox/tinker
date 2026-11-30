@@ -88,6 +88,8 @@ reflection packs float uniforms into a backend buffer and reflects its physical 
 | Project | Licence | Use | For |
 |---|---|---|---|
 | usvg, resvg | Apache-2.0 OR MIT | depend | normalizing and rasterizing SVG |
+| svgtypes | Apache-2.0 OR MIT | depend | SVG viewport and glyph color parsing |
+| [iOverlay](https://github.com/iShape-Rust/iOverlay) | MIT OR Apache-2.0 | depend | union and winding rules for glyph contours |
 | roxmltree | MIT OR Apache-2.0 | depend | original SVG elements, attributes and positions for `svg check` |
 | Flutter SDK | BSD-3-Clause | run (dev) | analyzing generated Flutter painters |
 | image, image-webp | MIT OR Apache-2.0 | depend | decoding and encoding raster formats |
@@ -97,9 +99,9 @@ reflection packs float uniforms into a backend buffer and reflects its physical 
 | base64 | MIT OR Apache-2.0 | depend | binary optimization cache values |
 | kamadak-exif | BSD-2-Clause | depend | reading EXIF |
 | moxcms | BSD-3-Clause OR Apache-2.0 | depend | identifying embedded colour profiles in Rust |
-| globset | MIT OR Unlicense | depend | workspace-relative image budget patterns |
+| globset | MIT OR Unlicense | depend | workspace-relative SVG selection and image budget patterns |
 | serde-saphyr | MIT OR Apache-2.0 | depend | Flutter asset declarations |
-| kurbo | MIT OR Apache-2.0 | depend | Android vector drawable geometry |
+| kurbo | MIT OR Apache-2.0 | depend | Android vector drawable geometry and glyph curve flattening |
 | libimagequant, pngquant | GPL-3.0 | run | lossy PNG quantization, never linked |
 | libwebp | BSD-3-Clause | depend, optional | lossy WebP |
 | Basis Universal | Apache-2.0 | reference | UASTC and ETC1S encoding for the KTX2 follow-up (#61) |

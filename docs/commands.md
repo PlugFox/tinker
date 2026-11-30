@@ -16,7 +16,7 @@ Provisional: each command's issue fixes its path. A path reads namespace, group,
 | `mcp`, `tui` | `tinker_mcp`, `tinker_tui` | #18 #19 |
 | `dart lint check [path]...`, `dart lint rules`, also under `rust`, `ts`, `python` and `yaml` | `tinker_lint` | #22 #25 #26 |
 | `flutter generate svg2canvas <svg> -o <dart>` | `tinker_svg` | #36 |
-| `svg check [path]... [--icon]`, `svg outline [path]`, `svg generate badge ...` | `tinker_svg` | #37 #55 #38 |
+| `svg check [path]... [--icon]`, `svg outline <path-or-glob>...`, `svg generate badge ...` | `tinker_svg` | #37 #55 #38 |
 | `flutter generate shader-uniforms <frag> -o <dart>` | `tinker_shader` | #31 |
 | `shader check [PATH...]`, `shader check-uniforms [PATH...]` | `tinker_shader` | #32 #31 |
 | `shader cost`, `shader convert`, `shader insert` | `tinker_shader` | #35 #33 |
@@ -103,14 +103,22 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   text or dashed strokes. Coordinates are rounded to keep the Dart source small.
 - **Checks.** `svg check` reports unsupported flutter_svg features at their original
   source positions. `--icon` checks for a single paint colour, a square `viewBox`,
-  no raster images or strokes, and the byte limit set by `--max-bytes` (default 8192).
-  The default renderer checks also run through `tinker check`.
-- **Strokes to fills.** Icon font generators and other fill-only consumers drop strokes or
-  close an open path into a blob. Every stroke becomes a closed fill outline -- width, caps,
-  joins, miter limit and dashes honoured -- overlapping contours are united under the non-zero
-  rule, and the result is rasterized beside the source with resvg and compared, so the
-  conversion never silently changes the picture. It is the safe fix of the icon check "no
-  strokes, closed fills only". picosvg does this in Python.
+  no raster images or strokes, explicitly closed nonzero fills, and the byte limit set by
+  `--max-bytes` (default 8192). A verified, appearance-preserving outline is available
+  as a safe fix on the diagnostic when it fits the byte limit.
+  The default renderer checks also run through `tinker check`. Set `icon = true` in
+  `[svg.check]` in `tinker.toml` to include the icon checks and fixes there.
+- **Strokes to fills.** `svg outline` expands stroke widths, caps, joins, miter limits and
+  dashes, then combines strokes and fills into explicitly closed nonzero contours. It
+  preserves the viewport and writes a single glyph color (black or `--color`). It
+  compares alpha coverage at longest sides of 64, 128 and 256 pixels with resvg after
+  rounding coordinates to `--precision` decimal places (default 4). An icon check's safe
+  fix also compares color. The converter reports effects such as
+  gradients, opacity, clips, masks and filters that cannot be represented by the glyph.
+  Pass files, directories or quoted workspace-relative globs. Files are outlined in place
+  or at the same relative paths under `--output-dir`. A batch writes verified outlines
+  and reports each failed conversion. Use `--dry-run` to preview and `--check` to find
+  strokes, open fills, even-odd fills and unsupported effects without writing.
 - **Badges.** A label and a value -- a coverage percentage, a bundle size, a count -- as an
   SVG in the familiar flat style. `svg generate badge` outlines text from the embedded
   DejaVu Sans font and writes SVG, PNG or lossless WebP according to the output extension.

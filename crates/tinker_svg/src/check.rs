@@ -9,8 +9,8 @@ use roxmltree::{Document, Node, TextPos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tinker_core::{
-    Check, Command, Ctx, Diagnostic, Effect, Error, Location, Meta, Position, Report, Scope,
-    Severity, Span,
+    Check, Command, CommandConfig, ConfigSection, Ctx, Diagnostic, Effect, Error, Location, Meta,
+    Position, Report, Scope, Severity, Span,
 };
 
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
@@ -18,6 +18,17 @@ const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
 const DEFAULT_MAX_BYTES: usize = 8192;
 
 pub(crate) struct SvgCheck;
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+struct Settings {
+    /// Apply icon constraints when checking project SVGs.
+    icon: bool,
+}
+
+impl ConfigSection for Settings {
+    const PATH: &'static [&'static str] = &["svg", "check"];
+}
 
 #[derive(Args, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 pub(crate) struct Input {
@@ -59,7 +70,7 @@ impl Command for SvgCheck {
     type Output = Report;
 
     const META: Meta = Meta {
-        path: &["svg", "check"],
+        path: Settings::PATH,
         summary: "Check SVG renderer support and icon constraints",
         toolset: None,
         effect: Effect::ReadOnly,
@@ -69,13 +80,35 @@ impl Command for SvgCheck {
         examples: &["svg check icons", "svg check icons --icon --max-bytes 8192"],
     };
 
-    fn run(&self, ctx: &Ctx, input: Input) -> Result<Report, Error> {
+    fn config() -> Option<CommandConfig> {
+        Some(CommandConfig::new::<Settings>(&[]))
+    }
+
+    fn run(&self, ctx: &Ctx, mut input: Input) -> Result<Report, Error> {
+        input.icon |= ctx
+            .config::<Settings>()
+            .is_some_and(|settings| settings.icon);
         let mut report = Report::default();
         for path in ctx.walk(&input.paths, &["svg"])? {
             ctx.execution().check()?;
             let display_path = ctx.relative(&path);
             let bytes = ctx.read(&path)?;
+            let start = report.diagnostics.len();
             check_svg(&display_path, &bytes, &input, &mut report);
+            if input.icon
+                && !report.diagnostics[start..]
+                    .iter()
+                    .any(|diagnostic| diagnostic.code == "svg/parse")
+            {
+                crate::outline::icon_outline(
+                    ctx,
+                    &path,
+                    &bytes,
+                    input.max_bytes,
+                    &mut report,
+                    start,
+                )?;
+            }
         }
         Ok(report)
     }

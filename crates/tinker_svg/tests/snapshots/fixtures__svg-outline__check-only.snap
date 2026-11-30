@@ -1,0 +1,9 @@
+---
+source: crates/tinker_svg/tests/fixtures.rs
+expression: outcome.to_string()
+---
+exit: 1
+--- stdout
+line.svg: error[svg/icon-stroke]: icons cannot contain stroked shapes
+1 error, 0 warnings
+1 SVG file checked, 0 changes planned

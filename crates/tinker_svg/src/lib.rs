@@ -1,4 +1,4 @@
-//! SVG source checks and conversion to a Flutter `CustomPainter`.
+//! SVG source checks, glyph outlines and conversion to a Flutter `CustomPainter`.
 
 use tinker_core::{Program, Registry};
 
@@ -7,6 +7,7 @@ mod check;
 mod command;
 mod convert;
 mod emit;
+mod outline;
 
 /// Flutter SDK used to analyze generated Dart.
 pub const FLUTTER: Program = Program {
@@ -23,6 +24,7 @@ pub fn register(registry: &mut Registry) {
     registry.add_program(&FLUTTER);
     registry.add(command::Svg2Canvas);
     registry.add(badge::Badge);
+    registry.add(outline::SvgOutline);
     // Mutant (`mutant_svg_check_not_a_checker`): register a command without its check.
     if cfg!(mutant = "mutant_svg_check_not_a_checker") {
         registry.add(check::SvgCheck);

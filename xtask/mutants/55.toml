@@ -1,0 +1,61 @@
+# #55: verified stroke and fill outlines for glyphs.
+
+[[mutant]]
+name = "mutant_svg_outline_dashes_ignored"
+breaks = "dashed strokes are expanded as continuous strokes"
+package = "tinker_svg"
+test = "outline::tests::cap_join_dash_and_arc_geometry_matches_a_golden_raster"
+
+[[mutant]]
+name = "mutant_svg_outline_viewport_double_applied"
+breaks = "geometry is emitted in viewport space and the viewBox mapping applies twice"
+package = "tinker_svg"
+test = "outline::tests::the_viewport_and_nonuniform_transforms_survive_outlining"
+
+[[mutant]]
+name = "mutant_svg_outline_even_odd_lost"
+breaks = "even-odd holes with equally directed contours are filled"
+package = "tinker_svg"
+test = "outline::tests::even_odd_holes_become_oppositely_wound_closed_paths"
+
+[[mutant]]
+name = "mutant_svg_outline_overlap_retained"
+breaks = "paint boundaries remain after the fills and strokes overlap"
+package = "tinker_svg"
+test = "outline::tests::overlapping_strokes_and_fills_share_one_boundary"
+
+[[mutant]]
+name = "mutant_svg_outline_implicit_close"
+breaks = "output relies on implicit fill closure"
+package = "tinker_svg"
+test = "outline::tests::nonzero_subpaths_respect_winding_and_close_explicitly"
+
+[[mutant]]
+name = "mutant_svg_outline_effects_dropped"
+breaks = "opaque gradients are silently flattened to one paint"
+package = "tinker_svg"
+test = "outline::tests::gradients_opacity_masks_and_filters_are_reported"
+
+[[mutant]]
+name = "mutant_svg_outline_verification_skipped"
+breaks = "rounding away visible stroke geometry is accepted"
+package = "tinker_svg"
+test = "outline::tests::visible_geometry_lost_by_rounding_is_refused"
+
+[[mutant]]
+name = "mutant_svg_outline_batch_flattens_paths"
+breaks = "output paths drop source directories and collide"
+package = "tinker_svg"
+test = "outline::tests::batch_output_retains_directories_and_can_be_previewed"
+
+[[mutant]]
+name = "mutant_svg_outline_check_writes"
+breaks = "check mode writes rewritten SVGs"
+package = "tinker_svg"
+test = "outline::tests::check_mode_reports_strokes_without_writing"
+
+[[mutant]]
+name = "mutant_svg_outline_safe_fix_missing"
+breaks = "a verified appearance-preserving conversion is omitted from its diagnostic"
+package = "tinker_svg"
+test = "outline::tests::icon_check_offers_only_verified_appearance_preserving_fixes"

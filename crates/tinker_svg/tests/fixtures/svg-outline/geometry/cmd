@@ -1,0 +1,1 @@
+svg outline "icons/**/*.svg" --output-dir glyphs --color "#142638"
