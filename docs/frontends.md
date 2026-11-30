@@ -65,9 +65,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: PlugFox/tinker@v0.2.0
+      - uses: PlugFox/tinker@v0.5.0
         with:
-          version: v0.2.0
+          version: v0.5.0
 ```
 
 The default command is `check`. Set `command` to a registered path such as `svg check`

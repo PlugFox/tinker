@@ -14,12 +14,13 @@ These docs and this file are the agents' memory, kept for the agents' own use: u
 whenever something they say stops being true, without asking. `CLAUDE.md` only imports this
 file; edit this one.
 
-**Status: glTF.** The CLI, MCP server and GitHub Action share the command registry.
+**Status: Asset pipeline.** The CLI, MCP server and GitHub Action share the command registry.
 `tinker check` aggregates native and imported diagnostics, supports baselines and
 changed files, and can preview or apply rule fixes. `tinker_lint` runs configurable
 pattern rules for Dart, Rust, TypeScript, Python and YAML. The asset commands check and
 optimize raster images, generate shader bindings and Flutter CustomPainters, and manage
-ARB localization bundles. The coverage commands merge line reports and measure changed
+ARB localization bundles. They also convert SVG strokes to closed fills and pack sprites into
+PNG or lossless WebP atlases. The coverage commands merge line reports and measure changed
 lines, and the badge command reads numeric JSON output. The glTF commands measure geometry
 density, check named target profiles and optimize models with a Rust meshoptimizer port.
 See [docs/commands.md](docs/commands.md)

@@ -24,11 +24,10 @@ layer = "domain"
 | tool | `xtask` | anything; nothing depends on it |
 
 - **What a domain crate holds** (D-019): a group of commands that share inputs and
-  dependencies. A command gets a crate of its own when it brings a heavy dependency its
-  neighbours do not need -- C or C++, a GPU stack, a network client -- or slow tests: Basis
-  Universal makes `tinker_atlas` a crate beside `tinker_image`, wgpu makes
-  `tinker_shader_render` one beside `tinker_shader`. `cargo nextest run -p <crate>` then builds
-  one feature and the core.
+  dependencies. Raster atlases use the same codecs as the other `tinker_image` commands.
+  A command gets a crate of its own when it brings a heavy dependency its neighbours do
+  not need or slow tests. For example, the headless shader renderer would use wgpu in
+  `tinker_shader_render`. `cargo nextest run -p <crate>` then builds one feature and the core.
 - **A lib crate** is code that domains share and that registers no commands -- the tree-sitter
   grammars (`tinker_syntax`, each grammar behind a cargo feature), the test kit. It is made when
   a second domain needs the code, not before. A lib marked `dev-only = true` in the same table is

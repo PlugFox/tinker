@@ -9,7 +9,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.5.0"
 edition = "2024"
 # A floor cargo enforces, and moved together with rust-toolchain.toml (D-012): an older
 # cargo drops the `[workspace.lints.cargo]` table below with a warning instead of

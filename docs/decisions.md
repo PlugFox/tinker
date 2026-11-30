@@ -94,7 +94,7 @@ lives where the `→` points, never here twice.
 [[D-023]] [accepted] A release is a closed milestone and a green pre-release gate (`.github/workflows/gate.yml`): the slow tier on Linux, macOS and Windows, every mutant, line coverage against per-crate floors, every feature of the binary built alone. Decided 2026-11-29.
   why: the expensive checks run once per batch of issues rather than on every push.
   consequence: the milestones are the releases -- 0.1 Foundation, 0.2 Lint, 0.3 Flutter assets,
-  0.4 glTF.
+  0.4 glTF, 0.5 Asset pipeline.
   → .github/workflows/gate.yml
 
 ## Open questions

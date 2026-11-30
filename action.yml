@@ -2,7 +2,7 @@ name: tinker
 description: Run a prebuilt tinker command and report its results
 inputs:
   version:
-    description: tinker release tag, such as v0.2.0
+    description: tinker release tag, such as v0.5.0
     required: true
   command:
     description: Space-separated path of the registered tinker command

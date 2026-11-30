@@ -2,27 +2,19 @@
 
 A Swiss-army knife for code, assets and agents.
 
-One binary, many small tools:
+One binary checks shaders, SVGs, raster images, glTF models and localization files. It
+generates Flutter painters and shader bindings, converts SVG strokes to icon outlines,
+packs sprite atlases, and combines coverage reports. Its `check` command runs configured
+pattern rules and combines diagnostics from existing linters.
 
-- **checks and fixes** for shaders, SVGs, images, glTF models, regular expressions,
-  localization files and the invariants that tie several files together;
-- **generators** that turn an SVG into Flutter `Path` code, or a fragment shader's uniforms
-  into a typed setter;
-- **converters**: texture atlases in KTX2, badges in SVG and WebP, coverage reports merged
-  across languages;
-- **runtime inspection**: the repaint boundaries and layers of a running Flutter app, a
-  phone over adb, a profiler trace.
+The CLI, GitHub Action and MCP server use the same command registry. Run `tinker commands`
+to list the commands, `tinker doctor` to check for optional tools, or `tinker mcp` to
+start the stdio server for coding agents.
 
-Every command has one definition shared by the **CLI** and the planned **TUI**,
-**GitHub Action**, and **MCP server** for coding agents.
-
-tinker complements the tools a project already has -- formatters, type checkers, mainstream
-linters -- and covers what they leave out. It does not replace them.
-
-**Status: foundation.** The CLI builds from the typed command registry.
-`tinker commands` lists the available commands. Generate a Flutter painter with
-`tinker flutter generate svg2canvas icon.svg -o lib/icon_painter.dart`.
-The design lives in [docs/](docs/) and upcoming work in GitHub issues.
+Download a [checksummed release archive](https://github.com/PlugFox/tinker/releases)
+for macOS, Linux or Windows. [GitHub Action setup](docs/frontends.md#github-action)
+uses the same archives. The [command reference](docs/commands.md) describes the inputs
+and outputs.
 
 ## Setting up
 
@@ -50,6 +42,7 @@ cargo nextest run --workspace     # the tests (cargo-nextest, pinned in mise.tom
 | [docs/commands.md](docs/commands.md) | the command families |
 | [docs/check.md](docs/check.md) | rules, cross-file invariants, baselines, fixes |
 | [docs/frontends.md](docs/frontends.md) | CLI, TUI, GitHub Action, MCP |
+| [docs/releases.md](docs/releases.md) | release archives and checksums |
 | [docs/decisions.md](docs/decisions.md) | every decision and why, and the open questions |
 | [docs/references.md](docs/references.md) | what tinker depends on, ports from or runs |
 | [docs/debt.md](docs/debt.md) | what is knowingly owed |
