@@ -19,7 +19,7 @@ fn the_built_binary_reports_its_version() {
         .output()
         .unwrap();
     assert!(output.status.success());
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, Vec::<u8>::new());
     assert_eq!(
         std::str::from_utf8(&output.stdout).unwrap().trim_end(),
         concat!("tinker ", env!("CARGO_PKG_VERSION"))
