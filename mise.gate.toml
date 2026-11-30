@@ -9,7 +9,7 @@
 
 [tools."http:flutter"]
 version = "3.47.9"
-bin_path = "bin"
+bin_path = "flutter/bin"
 checksum_expr = '"sha256:" + filter(fromJSON(body).releases, { #.archive endsWith filename })[0].sha256'
 
 # The explicit backend needs the platform URLs that the registry shorthand supplies.
