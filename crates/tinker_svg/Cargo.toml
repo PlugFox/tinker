@@ -14,14 +14,15 @@ layer = "domain"
 
 [dependencies]
 clap.workspace = true
+harfrust = "=0.16.1"
 image-webp = "0.2.4"
 resvg = { version = "0.50", default-features = false }
 roxmltree.workspace = true
-rustybuzz = "0.20"
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tinker_core = { path = "../tinker_core" }
+ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
 unicode-bidi = "0.3"
 usvg.workspace = true
 

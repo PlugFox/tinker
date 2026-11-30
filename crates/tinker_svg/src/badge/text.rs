@@ -2,9 +2,9 @@
 
 use std::fmt::Write as _;
 
-use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder};
-use rustybuzz::{Direction, Face, UnicodeBuffer, shape};
+use harfrust::{Buffer, Direction, Font, ShapeOptions, ShaperFont, shape};
 use tinker_core::Error;
+use ttf_parser::{Face, GlyphId, OutlineBuilder};
 use unicode_bidi::BidiInfo;
 
 const FONT: &[u8] = include_bytes!("../../assets/DejaVuSans.ttf");
@@ -12,15 +12,18 @@ const FONT_SIZE: f64 = 11.0;
 const PADDING: u32 = 12;
 
 pub(super) fn badge(label: &str, value: &str, color: &str) -> Result<(String, u32), Error> {
-    let face = Face::from_slice(FONT, 0)
-        .ok_or_else(|| Error::Failed("the embedded badge font is invalid".into()))?;
+    let face = Face::parse(FONT, 0)
+        .map_err(|error| Error::Failed(format!("invalid embedded badge font: {error}")))?;
+    let font =
+        Font::new(FONT, 0).ok_or_else(|| Error::Failed("invalid embedded badge font".into()))?;
+    let shaper = ShaperFont::new(&font);
     let scale = FONT_SIZE / f64::from(face.units_per_em());
     let baseline = f64::midpoint(
         f64::from(super::HEIGHT),
         (f64::from(face.ascender()) + f64::from(face.descender())) * scale,
     );
-    let left = Text::new(&face, label, scale)?;
-    let right = Text::new(&face, value, scale)?;
+    let left = Text::new(&face, &shaper, label, scale)?;
+    let right = Text::new(&face, &shaper, value, scale)?;
     let lw = left.width;
     let rw = right.width;
     let width = lw + rw;
@@ -55,7 +58,12 @@ struct Text {
 }
 
 impl Text {
-    fn new(face: &Face<'_>, string: &str, scale: f64) -> Result<Self, Error> {
+    fn new(
+        face: &Face<'_>,
+        shaper: &ShaperFont<'_, '_>,
+        string: &str,
+        scale: f64,
+    ) -> Result<Self, Error> {
         if string.trim().is_empty()
             || string.chars().count() > 240
             || string.chars().any(|ch| {
@@ -79,12 +87,18 @@ impl Text {
                 Direction::LeftToRight
             };
             let segment = &string[run];
-            let mut buffer = UnicodeBuffer::new();
+            let mut buffer = Buffer::new();
             buffer.push_str(segment);
             buffer.set_direction(direction);
             buffer.guess_segment_properties();
-            let glyphs = shape(face, &[], buffer);
-            for (info, position) in glyphs.glyph_infos().iter().zip(glyphs.glyph_positions()) {
+            shape(shaper, &mut buffer, ShapeOptions::new())
+                .map_err(|error| Error::Failed(format!("could not shape badge text: {error}")))?;
+            if !buffer.allocation_successful() {
+                return Err(Error::Failed(
+                    "badge text exceeded the shaping limits".into(),
+                ));
+            }
+            for (info, position) in buffer.glyph_infos().iter().zip(buffer.glyph_positions()) {
                 if info.glyph_id == 0 {
                     let ch = segment[usize::try_from(info.cluster).unwrap()..]
                         .chars()
