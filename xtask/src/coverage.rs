@@ -3,10 +3,10 @@
 //!
 //! The input is what `cargo llvm-cov nextest --json --summary-only --output-path <JSON>`
 //! writes, llvm-cov's export format: `data[0].files[]`, each with a `filename` and
-//! `summary.lines.{count,covered}`. The lines of every file under `crates/<crate>/` are summed
-//! into its crate; files elsewhere (the xtask) are left out. One line a crate is printed. With
-//! `--check`, a crate below its floor fails, and so does a floor whose crate the report does not
-//! mention (a crate renamed or no longer measured). The floors are `xtask/coverage.toml`:
+//! `summary.lines.{count,covered}`. The lines of each file are summed into the workspace crate
+//! that owns it. One line a crate is printed. With `--check`, every workspace crate must have
+//! a floor, and each floor must be met by a crate measured in the report. The floors are
+//! `xtask/coverage.toml`:
 //!
 //! ```toml
 //! [floors]
@@ -19,8 +19,9 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
-use std::path::{Component, Path};
+use std::path::{Path, PathBuf};
 
+use cargo_metadata::MetadataCommand;
 use toml_edit::Document;
 
 /// Lines of code and how many of them ran.
@@ -43,19 +44,33 @@ impl Lines {
     }
 }
 
-/// The crate a file of the report belongs to: `crates/<crate>/...` below `root`.
-fn crate_of(file: &Path, root: &Path) -> Option<String> {
-    let relative = file.strip_prefix(root).ok()?;
-    let mut parts = relative.components().filter_map(|c| match c {
-        Component::Normal(part) => part.to_str(),
-        _ => None,
-    });
-    (parts.next()? == "crates").then_some(())?;
-    parts.next().map(str::to_owned)
+/// The workspace crates by the directory containing each manifest.
+fn packages(root: &Path) -> Result<BTreeMap<PathBuf, String>, String> {
+    let metadata = MetadataCommand::new()
+        .current_dir(root)
+        .no_deps()
+        .other_options(vec!["--locked".to_owned()])
+        .exec()
+        .map_err(|error| format!("could not read workspace crates: {error}"))?;
+    Ok(metadata
+        .workspace_packages()
+        .into_iter()
+        .map(|package| {
+            let path = package
+                .manifest_path
+                .parent()
+                .expect("the workspace manifest has a parent directory")
+                .as_std_path();
+            (path.to_owned(), package.name.to_string())
+        })
+        .collect())
 }
 
 /// The lines of the report summed per crate.
-fn summarize(report: &serde_json::Value, root: &Path) -> Result<BTreeMap<String, Lines>, String> {
+fn summarize(
+    report: &serde_json::Value,
+    packages: &BTreeMap<PathBuf, String>,
+) -> Result<BTreeMap<String, Lines>, String> {
     let files = report
         .pointer("/data/0/files")
         .and_then(serde_json::Value::as_array)
@@ -66,6 +81,12 @@ fn summarize(report: &serde_json::Value, root: &Path) -> Result<BTreeMap<String,
             .get("filename")
             .and_then(serde_json::Value::as_str)
             .ok_or("a file without a filename")?;
+        let Some(krate) = Path::new(name)
+            .ancestors()
+            .find_map(|path| packages.get(path))
+        else {
+            continue;
+        };
         let lines = file
             .pointer("/summary/lines")
             .ok_or_else(|| format!("{name}: no summary.lines"))?;
@@ -75,10 +96,7 @@ fn summarize(report: &serde_json::Value, root: &Path) -> Result<BTreeMap<String,
                 .and_then(serde_json::Value::as_u64)
                 .ok_or_else(|| format!("{name}: summary.lines.{key} is not a count"))
         };
-        let Some(krate) = crate_of(Path::new(name), root) else {
-            continue;
-        };
-        let sum = crates.entry(krate).or_default();
+        let sum = crates.entry(krate.clone()).or_default();
         sum.count += number("count")?;
         sum.covered += number("covered")?;
     }
@@ -114,12 +132,24 @@ fn floors(text: &str) -> Result<BTreeMap<String, f64>, String> {
     Ok(floors)
 }
 
-/// Every crate below its floor, and every floor without its crate, one line each.
-fn below(crates: &BTreeMap<String, Lines>, floors: &BTreeMap<String, f64>) -> Vec<String> {
+/// Coverage checks that failed, one line each.
+fn findings(
+    crates: &BTreeMap<String, Lines>,
+    floors: &BTreeMap<String, f64>,
+    packages: &BTreeMap<PathBuf, String>,
+) -> Vec<String> {
     let mut out = Vec::new();
+    // Mutant (`mutant_xtask_coverage_missing_floor_allowed`): an unconfigured crate passes.
+    if !cfg!(mutant = "mutant_xtask_coverage_missing_floor_allowed") {
+        for krate in packages.values() {
+            if !floors.contains_key(krate) {
+                out.push(format!("{krate}: no coverage floor configured"));
+            }
+        }
+    }
     for (krate, &floor) in floors {
         match crates.get(krate) {
-            None => out.push(format!(
+            None | Some(Lines { count: 0, .. }) => out.push(format!(
                 "{krate} has a floor of {floor:.1}% but no line in the report"
             )),
             // Mutant (`mutant_xtask_coverage_floor_ignored`): every crate is above its floor.
@@ -176,7 +206,8 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let report: serde_json::Value =
         serde_json::from_str(&text).map_err(|e| format!("{input}: {e}"))?;
     let root = crate::workspace_root();
-    let crates = summarize(&report, &root)?;
+    let packages = packages(&root)?;
+    let crates = summarize(&report, &packages)?;
     let floors_path = root.join("xtask").join("coverage.toml");
     let floors = floors(
         &std::fs::read_to_string(&floors_path)
@@ -187,27 +218,35 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     if !check {
         return Ok(());
     }
-    let found = below(&crates, &floors);
+    let found = findings(&crates, &floors, &packages);
     if found.is_empty() {
         return Ok(());
     }
     for line in &found {
         eprintln!("  {line}");
     }
-    Err(format!(
-        "{} crate(s) below their coverage floor",
-        found.len()
-    ))
+    Err(format!("{} coverage check(s) failed", found.len()))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Lines, below, crate_of, floors, summarize, table};
+    use super::{Lines, findings, floors, summarize, table};
     use std::collections::BTreeMap;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
     fn root() -> PathBuf {
         PathBuf::from("/work/tinker")
+    }
+
+    fn packages() -> BTreeMap<PathBuf, String> {
+        [
+            ("crates/tinker_core", "tinker_core"),
+            ("crates/tinker_svg", "tinker_svg"),
+            ("xtask", "xtask"),
+        ]
+        .into_iter()
+        .map(|(path, name)| (root().join(path), name.to_owned()))
+        .collect()
     }
 
     /// llvm-cov's export with one file a (path, count, covered).
@@ -230,9 +269,10 @@ mod tests {
             ("crates/tinker_core/src/lib.rs", 10, 8),
             ("crates/tinker_core/src/cli.rs", 30, 12),
             ("crates/tinker_svg/src/lib.rs", 5, 5),
-            ("xtask/src/main.rs", 100, 0),
+            ("xtask/src/main.rs", 100, 40),
+            ("target/vendor/src/main.rs", 9, 0),
         ]);
-        let crates = summarize(&r, &root()).unwrap();
+        let crates = summarize(&r, &packages()).unwrap();
         assert_eq!(
             crates.into_iter().collect::<Vec<_>>(),
             [
@@ -250,13 +290,16 @@ mod tests {
                         covered: 5
                     }
                 ),
+                (
+                    "xtask".to_owned(),
+                    Lines {
+                        count: 100,
+                        covered: 40,
+                    }
+                ),
             ]
         );
-        assert!(summarize(&serde_json::json!({}), &root()).is_err());
-        assert_eq!(
-            crate_of(Path::new("/elsewhere/crates/x/a.rs"), &root()),
-            None
-        );
+        assert!(summarize(&serde_json::json!({}), &packages()).is_err());
     }
 
     #[test]
@@ -265,24 +308,44 @@ mod tests {
             &report(&[
                 ("crates/tinker_core/src/lib.rs", 100, 79),
                 ("crates/tinker_svg/src/lib.rs", 100, 90),
+                ("xtask/src/main.rs", 50, 40),
             ]),
-            &root(),
+            &packages(),
         )
         .unwrap();
-        let floors = floors("[floors]\ntinker_core = 80.0\ntinker_svg = 90\n").unwrap();
-        let found = below(&crates, &floors);
+        let floors = floors("[floors]\ntinker_core = 80.0\ntinker_svg = 90\nxtask = 80\n").unwrap();
+        let found = findings(&crates, &floors, &packages());
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].starts_with("tinker_core: 79.0%"), "{found:?}");
     }
 
     #[test]
     fn a_floor_without_its_crate_in_the_report_fails() {
-        let found = below(
+        let found = findings(
             &BTreeMap::new(),
             &floors("[floors]\ntinker_gone = 50\n").unwrap(),
+            &BTreeMap::new(),
         );
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(found[0].contains("no line in the report"), "{found:?}");
+    }
+
+    #[test]
+    fn every_workspace_crate_needs_a_floor_even_when_absent_from_the_report() {
+        let crates = summarize(
+            &report(&[("crates/tinker_core/src/lib.rs", 10, 8)]),
+            &packages(),
+        )
+        .unwrap();
+        let floors = floors("[floors]\ntinker_svg = 80\n").unwrap();
+        assert_eq!(
+            findings(&crates, &floors, &packages()),
+            [
+                "tinker_core: no coverage floor configured",
+                "xtask: no coverage floor configured",
+                "tinker_svg has a floor of 80.0% but no line in the report",
+            ]
+        );
     }
 
     #[test]

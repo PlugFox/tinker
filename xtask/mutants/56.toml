@@ -120,3 +120,9 @@ name = "mutant_xtask_coverage_floor_ignored"
 breaks = "a crate below its coverage floor passes the gate"
 package = "xtask"
 test = "coverage::tests::a_crate_below_its_floor_fails"
+
+[[mutant]]
+name = "mutant_xtask_coverage_missing_floor_allowed"
+breaks = "a workspace crate without a coverage floor passes the gate"
+package = "xtask"
+test = "coverage::tests::every_workspace_crate_needs_a_floor_even_when_absent_from_the_report"

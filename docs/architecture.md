@@ -240,7 +240,8 @@ and its dependencies again:
   without it and requires the named check to be green without it and red with it; a mutant
   that breaks the build is broken, not red.
 - **Coverage.** `cargo llvm-cov nextest -p <crate>` measures one crate; the gate measures the
-  workspace and checks the floors in `xtask/coverage.toml` (`cargo xtask coverage --check`).
+  workspace and requires a measured result and a floor in `xtask/coverage.toml` for each
+  workspace crate (`cargo xtask coverage target/coverage.json --check`).
   The two differ: under `--workspace` a domain's tests also cover core.
 - **Real data stays out.** Fixtures are synthetic or made for the purpose; the repository
   is public. `cargo xtask lint-fixtures` refuses a real home directory, e-mail address or
