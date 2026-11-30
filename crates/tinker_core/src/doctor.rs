@@ -110,6 +110,7 @@ mod tests {
 
     use serde_json::{Value, json};
 
+    use crate::changed::GIT;
     use crate::test_support::{
         FIXTURE_PROGRAM, MISSING_PROGRAM, NeedsProgram, fake_program, registry,
     };
@@ -144,6 +145,11 @@ mod tests {
                     "id": FIXTURE_PROGRAM.id, "found": true, "path": path.to_string_lossy(),
                     "version": "1.2.3", "known_good": true,
                     "commands": [["svg", "check"]], "install": null
+                },
+                {
+                    "id": GIT.id, "found": false, "path": null,
+                    "version": null, "known_good": false,
+                    "commands": [["check"]], "install": GIT.install
                 },
                 {
                     "id": MISSING_PROGRAM.id, "found": false, "path": null,
