@@ -1,6 +1,6 @@
 [package]
 name = "tinker_image"
-description = "Raster image checks and Flutter asset validation."
+description = "Raster image checks, sprite atlases and Flutter asset validation."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,6 +14,7 @@ layer = "domain"
 [dependencies]
 base64.workspace = true
 blake3.workspace = true
+clap.workspace = true
 crc32fast.workspace = true
 flate2.workspace = true
 globset.workspace = true
@@ -31,6 +32,7 @@ tinker_syntax = { workspace = true, features = ["dart"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+tinker_testkit.workspace = true
 
 [lints]
 workspace = true

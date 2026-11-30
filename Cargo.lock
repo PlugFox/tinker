@@ -1980,6 +1980,7 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "blake3",
+ "clap",
  "crc32fast",
  "flate2",
  "globset",
@@ -1995,6 +1996,7 @@ dependencies = [
  "tempfile",
  "tinker_core",
  "tinker_syntax",
+ "tinker_testkit",
 ]
 
 [[package]]

@@ -22,7 +22,7 @@ Provisional: each command's issue fixes its path. A path reads namespace, group,
 | `shader cost`, `shader convert`, `shader insert` | `tinker_shader` | #35 #33 |
 | `shader render` | `tinker_shader_render` (wgpu) | #34 |
 | `image check [path]`, `image optimize [path]`, `flutter assets check` | `tinker_image` | #39 #40 |
-| `image atlas ...` | `tinker_atlas` (Basis Universal, C++) | #41 |
+| `image atlas PATH... -o DIR` | `tinker_image` | #41 |
 | `flutter l10n check`, `export`, `import`, `pseudo`, `format` | `tinker_l10n` | #52 #53 #54 |
 | `flutter app attach`, `flutter app repaint-audit` | `tinker_flutter` | #48 #49 |
 | `gltf density`, `check`, `prune`, `simplify` | `tinker_gltf` | #42 #43 #44 |
@@ -154,6 +154,30 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   PNG image data can be recompressed without changing decoded samples. The optimizer
   keeps orientation, colour information and animation frames and verifies decoded
   pixels before proposing a replacement.
+- `tinker image atlas PATH... -o DIR` packs static PNG, JPEG and WebP sprites into
+  unrotated RGBA8 pages. Inputs must have at most eight bits per channel. The atlas
+  applies EXIF orientation and copies decoded samples and alpha. Page encoders store
+  straight alpha and omit source colour metadata.
+  `--page-format webp` selects lossless WebP instead of the default PNG. Each sprite
+  gets one pixel of copied edge and corner samples (`--extrude`) and two pixels of
+  transparent padding outside them (`--padding`). `--max-size` sets the limit on
+  both dimensions (default 2048, range 1–4096), and `--power-of-two` rounds each
+  dimension up within that limit. The equivalent `[image.atlas]` settings are
+  `page_format`, `extrude`, `padding`, `max_size`, and `power_of_two`.
+
+  `atlas.json` has `version`, `format`, `pages`, and `sprites`. Each page gives its
+  `file` relative to the manifest and dimensions `width` and `height`. Each sprite
+  has a workspace-relative `id` with forward slashes, a zero-based `page` index, and
+  `x`, `y`, `width`, and `height` for the source rectangle in page pixels. Pass
+  these four coordinates to Flutter's `Rect.fromLTWH` and group the rectangles by
+  page for `Canvas.drawAtlas`. The rectangle covers the sprite itself.
+
+  Choose a dedicated output directory below the workspace root. It is excluded from
+  sprite discovery. `--dry-run` previews the output. Pages have content-addressed
+  names and are published before the manifest. Superseded pages remain on disk for
+  readers of earlier manifests. An invocation is limited to 4096 sprites, 256
+  pages, and 16 Mi pixels each for the decoded sprites and the combined page area.
+  Each input is limited to 32 MiB.
 
 - **Checks.**
   - Budgets per path glob: a landing page's images are not a test fixture's.
@@ -171,11 +195,6 @@ linters' reports read into one, baselines, and fixes. Its own document is docs/c
   - Text baked into a raster cannot be translated (OCR or a vision model; optional).
 - **Fixes.** Lossless optimization and metadata stripping are safe fixes. Format
   conversion and generated variants change pixels and are unsafe ones (docs/check.md).
-- **Texture atlases.** Sprites packed into pages with padding and edge extrusion so mip
-  levels do not bleed, premultiplied alpha, then encoded to KTX2 with Basis Universal
-  (UASTC or ETC1S) and zstd, with the sprite rectangles as data. Flutter's `Image` does not
-  load KTX2: for a Flutter UI the atlas is a PNG or WebP drawn with `drawAtlas`, and KTX2
-  serves 3D renderers (`KHR_texture_basisu`).
 
 ## gltf -- 3D models
 

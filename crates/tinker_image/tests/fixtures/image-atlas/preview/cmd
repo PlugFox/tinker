@@ -1,0 +1,1 @@
+image atlas sprites -o output --max-size 12 --dry-run

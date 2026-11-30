@@ -1,5 +1,6 @@
-//! Raster diagnostics and Flutter package asset checks.
+//! Raster diagnostics, sprite atlases and Flutter package asset checks.
 
+mod atlas;
 mod check;
 mod flutter;
 mod optimize;
@@ -14,6 +15,7 @@ use tinker_core::{Diagnostic, Location, Registry, Severity};
 pub fn register(registry: &mut Registry) {
     registry.add_check(check::ImageCheck);
     registry.add_check(flutter::AssetsCheck);
+    registry.add(atlas::ImageAtlas);
     registry.add(optimize::ImageOptimize);
 }
 

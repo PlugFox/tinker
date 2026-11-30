@@ -1,0 +1,79 @@
+# #41: Deterministic raster atlas pages and a Flutter manifest.
+
+[[mutant]]
+name = "mutant_atlas_no_changes"
+breaks = "frontends receive no file changes to preview or apply"
+package = "tinker_image"
+test = "atlas::tests::atlas_previews_both_files_and_applies_through_cli"
+
+[[mutant]]
+name = "mutant_atlas_keeps_input_order"
+breaks = "shelves are packed in path order regardless of sprite size"
+package = "tinker_image"
+test = "atlas::tests::atlas_packs_unrotated_shelves_and_keeps_stable_workspace_sprite_ids"
+
+[[mutant]]
+name = "mutant_atlas_reports_extrusion_as_sprite"
+breaks = "manifest rectangles start in the extruded borders"
+package = "tinker_image"
+test = "atlas::tests::atlas_extracts_rgba_and_extrudes_edges_without_filling_padding"
+
+[[mutant]]
+name = "mutant_atlas_extrudes_opaque_edges"
+breaks = "extrusion loses the alpha of edge and corner samples"
+package = "tinker_image"
+test = "atlas::tests::atlas_extracts_rgba_and_extrudes_edges_without_filling_padding"
+
+[[mutant]]
+name = "mutant_atlas_fills_padding"
+breaks = "extrusion fills the transparent padding"
+package = "tinker_image"
+test = "atlas::tests::atlas_extracts_rgba_and_extrudes_edges_without_filling_padding"
+
+[[mutant]]
+name = "mutant_atlas_encodes_png_as_webp"
+breaks = "a WebP page is encoded as PNG"
+package = "tinker_image"
+test = "atlas::tests::atlas_extracts_rgba_and_extrudes_edges_without_filling_padding"
+
+[[mutant]]
+name = "mutant_atlas_allows_oversize_pages"
+breaks = "pages can exceed the requested maximum side"
+package = "tinker_image"
+test = "atlas::tests::atlas_caps_pages_and_rounds_within_a_non_power_of_two_limit"
+
+[[mutant]]
+name = "mutant_atlas_skips_power_of_two"
+breaks = "storage dimensions are not rounded to a power of two"
+package = "tinker_image"
+test = "atlas::tests::atlas_caps_pages_and_rounds_within_a_non_power_of_two_limit"
+
+[[mutant]]
+name = "mutant_atlas_unbounded_page_pixels"
+breaks = "the total pixel budget for atlas pages is ignored"
+package = "tinker_image"
+test = "atlas::tests::atlas_bounds_total_page_pixels_before_encoding"
+
+[[mutant]]
+name = "mutant_atlas_publishes_manifest_first"
+breaks = "the manifest can refer to pages that are still being published"
+package = "tinker_image"
+test = "atlas::tests::atlas_publishes_new_pages_before_the_manifest_and_retries_unchanged"
+
+[[mutant]]
+name = "mutant_atlas_accepts_animation"
+breaks = "animated inputs are silently reduced to one frame"
+package = "tinker_image"
+test = "atlas::tests::atlas_rejects_animated_png_sprites"
+
+[[mutant]]
+name = "mutant_atlas_ignores_explicit_unsupported_files"
+breaks = "an unsupported file selected by the caller is silently skipped"
+package = "tinker_image"
+test = "atlas::tests::atlas_rejects_an_explicit_unsupported_file_with_other_valid_inputs"
+
+[[mutant]]
+name = "mutant_atlas_discards_sample_precision"
+breaks = "16-bit inputs are silently quantized to 8 bits per channel"
+package = "tinker_image"
+test = "atlas::tests::atlas_rejects_sprites_that_cannot_fit_losslessly_into_eight_bit_channels"
