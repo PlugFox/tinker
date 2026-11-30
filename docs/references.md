@@ -89,6 +89,7 @@ reflection packs float uniforms into a backend buffer and reflects its physical 
 |---|---|---|---|
 | usvg, resvg | Apache-2.0 OR MIT | depend | normalizing and rasterizing SVG |
 | svgtypes | Apache-2.0 OR MIT | depend | SVG viewport and glyph color parsing |
+| simplecss | Apache-2.0 OR MIT | depend | SVG style declarations checked during outlining |
 | [iOverlay](https://github.com/iShape-Rust/iOverlay) | MIT OR Apache-2.0 | depend | union and winding rules for glyph contours |
 | roxmltree | MIT OR Apache-2.0 | depend | original SVG elements, attributes and positions for `svg check` |
 | Flutter SDK | BSD-3-Clause | run (dev) | analyzing generated Flutter painters |

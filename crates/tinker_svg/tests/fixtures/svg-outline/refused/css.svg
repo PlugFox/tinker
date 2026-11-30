@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <style>.shape { /* CSS comment */ vector-effect: non-scaling-stroke }</style>
+  <path class="shape" d="M2 4H6" fill="none" stroke="black" transform="scale(2)"/>
+</svg>

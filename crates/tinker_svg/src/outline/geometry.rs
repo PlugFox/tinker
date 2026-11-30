@@ -7,6 +7,7 @@ use i_overlay::float::simplify::SimplifyShape;
 use kurbo::{Affine, PathEl, Point};
 use resvg::tiny_skia::{Path, PathSegment, PathStroker, Transform};
 use roxmltree::{Document, Node};
+use simplecss::{Declaration, DeclarationTokenizer, StyleSheet};
 use svgtypes::{Align, AspectRatio, ViewBox};
 use tinker_core::Error;
 
@@ -326,32 +327,45 @@ fn reject_unrendered(node: Node<'_, '_>) -> Result<(), Failure> {
         }
         _ => {}
     }
-    let attributes = [
-        ("vector-effect", "none"),
-        ("stroke-alignment", "center"),
-        ("stroke-linejoin", "arcs"),
-    ];
-    for (property, special) in attributes {
-        let unsupported = |value: &str| {
-            (value.trim().eq_ignore_ascii_case(special)) == (property == "stroke-linejoin")
-        };
-        let unsupported_style = |style: &str| {
-            style
-                .split([';', '{', '}'])
-                .filter_map(|declaration| declaration.split_once(':'))
-                .any(|(key, value)| {
-                    key.trim().eq_ignore_ascii_case(property)
-                        && unsupported(value.split('!').next().unwrap_or_default())
-                })
-        };
-        if node.attribute(property).is_some_and(unsupported)
-            || node.attribute("style").is_some_and(unsupported_style)
-            || name == "style" && node.text().is_some_and(unsupported_style)
+    let unsupported_declaration =
+        |declaration: Declaration<'_>| unsupported_property(declaration.name, declaration.value);
+    if let Some(property) = node
+        .attributes()
+        .filter(|attribute| attribute.namespace().is_none())
+        .find_map(|attribute| unsupported_property(attribute.name(), attribute.value()))
+        .or_else(|| {
+            DeclarationTokenizer::from(node.attribute("style").unwrap_or_default())
+                .find_map(unsupported_declaration)
+        })
+    {
+        return Err(Failure::unsupported(property));
+    }
+    if name == "style" {
+        let stylesheet = StyleSheet::parse(node.text().unwrap_or_default());
+        if let Some(property) = stylesheet
+            .rules
+            .into_iter()
+            .flat_map(|rule| rule.declarations)
+            .find_map(unsupported_declaration)
         {
             return Err(Failure::unsupported(property));
         }
     }
     Ok(())
+}
+
+fn unsupported_property(name: &str, value: &str) -> Option<&'static str> {
+    [
+        ("vector-effect", "none", false),
+        ("stroke-alignment", "center", false),
+        ("stroke-linejoin", "arcs", true),
+    ]
+    .into_iter()
+    .find(|(property, special, unsupported)| {
+        name.eq_ignore_ascii_case(property)
+            && value.trim().eq_ignore_ascii_case(special) == *unsupported
+    })
+    .map(|(property, _, _)| property)
 }
 
 fn measure(group: &usvg::Group, nodes: &mut usize, points: &mut usize) -> Result<(), Failure> {

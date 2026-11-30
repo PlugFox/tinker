@@ -2133,6 +2133,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "simplecss",
  "svgtypes",
  "tempfile",
  "tinker_core",
